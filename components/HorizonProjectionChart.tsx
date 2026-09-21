@@ -1,0 +1,124 @@
+import React, { useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import Svg, { Line, Polyline, Circle, Text as SvgText, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { useTheme } from '@/hooks/useTheme';
+import { formatCurrency } from '@/lib/utils';
+import { HorizonChartDay } from '@/lib/horizonChart';
+
+interface Props {
+  days: HorizonChartDay[];
+  period: number;
+  onPeriodChange: (period: number) => void;
+  onOpenDay: (day: HorizonChartDay) => void;
+}
+
+const dateLabel = (value: string) => new Date(value).toLocaleDateString('pt-BR');
+
+export function HorizonProjectionChart({ days, period, onPeriodChange, onOpenDay }: Props) {
+  const { colors } = useTheme();
+  const [width, setWidth] = useState(300);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const selectedIndex = Math.max(0, days.findIndex(day => day.fullDate === selectedDate));
+  const selected = days[selectedIndex];
+  const minimum = days.reduce<HorizonChartDay | undefined>((min, day) => !min || day.balance < min.balance ? day : min, undefined);
+  const last = days[days.length - 1];
+  const low = Math.min(0, ...days.map(day => day.balance));
+  const high = Math.max(0, ...days.map(day => day.balance));
+  const padding = Math.max((high - low) * 0.08, 1);
+  const bottom = low - padding;
+  const top = high + padding;
+  const left = 64;
+  const right = Math.max(left + 1, width - 12);
+  const x = (index: number) => left + index / Math.max(1, days.length - 1) * (right - left);
+  const y = (balance: number) => 16 + (top - balance) / (top - bottom) * 190;
+  const zeroOffset = (top / (top - bottom)) * 100;
+  const ink = (balance: number) => balance < 0 ? colors.destructive : colors.success;
+
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container}>
+      <Text style={[styles.title, { color: colors.foreground }]}>Saldo projetado</Text>
+      <View style={styles.row}>
+        {[30, 60, 90].map(value => (
+          <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: period === value }}
+            onPress={() => onPeriodChange(value)}
+            style={[styles.period, { backgroundColor: period === value ? colors.primary : colors.secondary }]}>
+            <Text style={{ color: period === value ? colors.primaryText : colors.foreground }}>{value} dias</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {!selected || !minimum || !last ? <Text style={{ color: colors.mutedForeground }}>Sem dados para este período.</Text> : <>
+        <Text style={[styles.caption, { color: colors.mutedForeground }]}>{dateLabel(days[0].fullDate)} a {dateLabel(last.fullDate)}</Text>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+            <Svg width={width} height={236} accessible={false}>
+              <Defs><LinearGradient id="horizonBalance" x1="0" y1="16" x2="0" y2="206" gradientUnits="userSpaceOnUse">
+                <Stop offset={`${zeroOffset}%`} stopColor={colors.success} />
+                <Stop offset={`${zeroOffset}%`} stopColor={colors.destructive} />
+              </LinearGradient></Defs>
+              {[high, 0, low].filter((value, index, values) => values.indexOf(value) === index).map(value => (
+                <React.Fragment key={value}>
+                  <Line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke={value === 0 ? colors.mutedForeground : colors.border} strokeDasharray="4 4" />
+                  <SvgText x={left - 6} y={y(value) + 4} textAnchor="end" fontSize={10} fill={colors.mutedForeground}>
+                    {new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}
+                  </SvgText>
+                </React.Fragment>
+              ))}
+              <SvgText x={left} y={10} fontSize={10} fill={colors.mutedForeground}>R$</SvgText>
+              <Polyline points={days.map((day, index) => `${x(index)},${y(day.balance)}`).join(' ')} fill="none" stroke="url(#horizonBalance)" strokeWidth={2.5} />
+              <Circle cx={x(days.indexOf(minimum))} cy={y(minimum.balance)} r={4} fill={ink(minimum.balance)} />
+              <Line x1={x(selectedIndex)} x2={x(selectedIndex)} y1={16} y2={206} stroke={colors.mutedForeground} strokeDasharray="3 3" />
+              <Circle cx={x(selectedIndex)} cy={y(selected.balance)} r={5} fill={ink(selected.balance)} stroke={colors.card} strokeWidth={2} />
+              {[0, Math.floor((days.length - 1) / 2), days.length - 1].filter((v, i, a) => a.indexOf(v) === i).map(index => (
+                <SvgText key={index} x={x(index)} y={228} textAnchor={index === 0 ? 'start' : index === days.length - 1 ? 'end' : 'middle'} fontSize={10} fill={colors.mutedForeground}>
+                  {dateLabel(days[index].fullDate).slice(0, 5)}
+                </SvgText>
+              ))}
+            </Svg>
+            <View style={StyleSheet.absoluteFill} accessible={false} testID="horizon-chart-touch"
+              onTouchEnd={event => {
+                const index = Math.round((event.nativeEvent.locationX - left) / (right - left) * (days.length - 1));
+                setSelectedDate(days[Math.max(0, Math.min(days.length - 1, index))].fullDate);
+              }} />
+          </View>
+          <Text style={[styles.caption, { color: colors.mutedForeground }]}>Toque na curva para consultar um dia. Vermelho indica saldo negativo.</Text>
+          <View style={styles.row}>
+            <TouchableOpacity accessibilityLabel="Dia anterior" accessibilityRole="button" disabled={selectedIndex === 0}
+              onPress={() => setSelectedDate(days[selectedIndex - 1].fullDate)} style={[styles.arrow, { opacity: selectedIndex === 0 ? 0.3 : 1 }]}>
+              <Text style={{ color: colors.foreground }}>‹</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" onPress={() => onOpenDay(selected)} style={styles.detail}>
+              <Text style={{ color: colors.foreground }}>{dateLabel(selected.fullDate)}</Text>
+              <Text style={[styles.value, { color: ink(selected.balance) }]}>{formatCurrency(selected.balance)}</Text>
+              <Text style={{ color: colors.primary }}>Ver lançamentos</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityLabel="Próximo dia" accessibilityRole="button" disabled={selectedIndex === days.length - 1}
+              onPress={() => setSelectedDate(days[selectedIndex + 1].fullDate)} style={[styles.arrow, { opacity: selectedIndex === days.length - 1 ? 0.3 : 1 }]}>
+              <Text style={{ color: colors.foreground }}>›</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+        {[
+          { label: 'Menor saldo previsto', value: formatCurrency(minimum.balance), color: ink(minimum.balance) },
+          { label: 'Data do menor saldo', value: dateLabel(minimum.fullDate), color: colors.foreground },
+          { label: 'Saldo final do período', value: formatCurrency(last.balance), color: ink(last.balance) },
+        ].map(item => <View key={item.label} style={[styles.summary, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={{ color: colors.mutedForeground }}>{item.label}</Text>
+          <Text style={[styles.value, { color: item.color }]}>{item.value}</Text>
+        </View>)}
+      </>}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { paddingHorizontal: 20, paddingBottom: 80, gap: 12 },
+  title: { fontSize: 18, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  period: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  caption: { fontSize: 12, lineHeight: 18 },
+  card: { borderRadius: 16, borderWidth: 1, padding: 10, gap: 8 },
+  detail: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8 },
+  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  value: { fontSize: 17, fontWeight: '700' },
+  summary: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 6 },
+});

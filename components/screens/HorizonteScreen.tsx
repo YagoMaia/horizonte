@@ -19,6 +19,8 @@ import { useStoreContext } from "@/context/StoreContext";
 import { useSavingsGoals } from "@/hooks/useSavingsGoals";
 import { formatCurrency, formatDateShort, getTransactionVisuals } from "@/lib/utils";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { HorizonProjectionChart } from "@/components/HorizonProjectionChart";
+import { horizonChartStart, selectHorizonDays } from "@/lib/horizonChart";
 
 const MONTH_NAMES = [
   "Janeiro",
@@ -106,8 +108,8 @@ export function HorizonteScreen() {
   const [budgetInput, setBudgetInput] = useState<string>("");
   const [configReady, setConfigReady] = useState(false);
 
-  // 👉 NOVO ESTADO: Alternar entre Lista e Mapa de Calor
-  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  const [viewMode, setViewMode] = useState<"list" | "grid" | "chart">("list");
+  const [chartPeriod, setChartPeriod] = useState(30);
 
   // Sem preferência salva, todas as contas participam do Horizonte. Depois
   // que o usuário ajusta a seleção, usamos somente os IDs persistidos.
@@ -136,7 +138,7 @@ export function HorizonteScreen() {
             setActiveGoalIds(parsedGoals.filter((id): id is string => typeof id === "string"));
           }
         }
-        if (savedView === "list" || savedView === "grid") setViewMode(savedView);
+        if (savedView === "list" || savedView === "grid" || savedView === "chart") setViewMode(savedView);
       } catch (e) {
         console.error(e);
       } finally {
@@ -176,10 +178,13 @@ export function HorizonteScreen() {
     setConfigModalVisible(false);
   };
 
-  const toggleViewMode = async () => {
-    const newMode = viewMode === "list" ? "grid" : "list";
+  const changeViewMode = async (newMode: "list" | "grid" | "chart") => {
     setViewMode(newMode);
-    await AsyncStorage.setItem("@horizonte:view_mode", newMode);
+    try {
+      await AsyncStorage.setItem("@horizonte:view_mode", newMode);
+    } catch (error) {
+      console.error(error);
+    }
   };
 
   const prevMonth = () => {
@@ -285,7 +290,9 @@ export function HorizonteScreen() {
     }
 
     const visualEndDate = new Date(visualEndYear, visualEndMonth, 31);
-    const calculationEndDate = visualEndDate > horizonEnd ? visualEndDate : horizonEnd;
+    const chartEndDate = horizonChartStart(year, month, startOfToday);
+    chartEndDate.setDate(chartEndDate.getDate() + 89);
+    const calculationEndDate = new Date(Math.max(visualEndDate.getTime(), horizonEnd.getTime(), chartEndDate.getTime()));
 
     // Faturas virtuais usam o índice compartilhado; o agrupamento por dia já veio do store.
     const virtualInvoiceTxs: Record<string, any[]> = {};
@@ -474,6 +481,9 @@ export function HorizonteScreen() {
   // Extrai o mês focado para o Modo Lista e Resumo
   const focusedMonthKey = `${year}-${month}`;
   const days = resultsMap[focusedMonthKey] || [];
+  const chartDays = useMemo(() => selectHorizonDays(
+    resultsMap, horizonChartStart(year, month, startOfToday), chartPeriod,
+  ), [resultsMap, year, month, startOfToday, chartPeriod]);
   const todayInView = days.find((day) => day.isToday);
 
   const totalIncome = days.reduce((s, d) => s + d.income, 0);
@@ -861,19 +871,6 @@ export function HorizonteScreen() {
           </Text>
           <View style={styles.monthNavActions}>
             <TouchableOpacity
-              onPress={toggleViewMode}
-              accessibilityRole="button"
-              accessibilityLabel={viewMode === "list" ? "Ver mapa de saldos" : "Ver lista de saldos"}
-              style={[styles.configBtn, { backgroundColor: colors.secondary }]}
-              hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-            >
-              <Ionicons
-                name={viewMode === "list" ? "grid" : "list"}
-                size={16}
-                color={colors.foreground}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
               onPress={() => setConfigModalVisible(true)}
               accessibilityRole="button"
               accessibilityLabel="Configurar projeção"
@@ -1033,8 +1030,22 @@ export function HorizonteScreen() {
       </View>
 
 
-      {/* ÁREA DE RENDERIZAÇÃO (GRID OU LISTA) */}
-      {viewMode === "grid" ? (
+      <View style={styles.viewSelector}>
+        {([
+          { mode: 'list', label: 'Lista' },
+          { mode: 'grid', label: 'Mapa' },
+          { mode: 'chart', label: 'Gráfico' },
+        ] as const).map(item => (
+          <TouchableOpacity key={item.mode} accessibilityRole="button" accessibilityState={{ selected: viewMode === item.mode }}
+            onPress={() => changeViewMode(item.mode)}
+            style={[styles.viewOption, { backgroundColor: viewMode === item.mode ? colors.primary : colors.secondary }]}>
+            <Text style={{ color: viewMode === item.mode ? colors.primaryText : colors.foreground, fontWeight: '600' }}>{item.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {viewMode === "chart" ? (
+        <HorizonProjectionChart days={chartDays} period={chartPeriod} onPeriodChange={setChartPeriod} onOpenDay={setSelectedDay} />
+      ) : viewMode === "grid" ? (
         renderHeatmapGrid()
       ) : (
         <FlatList
@@ -1438,6 +1449,8 @@ export function HorizonteScreen() {
 }
 
 const styles = StyleSheet.create({
+  viewSelector: { flexDirection: 'row', gap: 8, marginHorizontal: 20, marginBottom: 12 },
+  viewOption: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   monthNav: {
     flexDirection: "row",
     alignItems: "center",

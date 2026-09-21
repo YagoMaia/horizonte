@@ -1,0 +1,37 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Colors } from '@/constants/theme';
+import { HorizonProjectionChart } from '@/components/HorizonProjectionChart';
+
+jest.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ colors: Colors.light }) }));
+
+test('allows choosing a period and opening the selected day', () => {
+  const days = [
+    { fullDate: new Date(2026, 11, 31).toISOString(), balance: 100 },
+    { fullDate: new Date(2027, 0, 1).toISOString(), balance: -50 },
+  ];
+  const onPeriodChange = jest.fn();
+  const onOpenDay = jest.fn();
+  render(<HorizonProjectionChart days={days} period={30} onPeriodChange={onPeriodChange} onOpenDay={onOpenDay} />);
+  fireEvent.press(screen.getByRole('button', { name: '90 dias' }));
+  expect(onPeriodChange).toHaveBeenCalledWith(90);
+  fireEvent.press(screen.getByLabelText('Próximo dia'));
+  fireEvent.press(screen.getByText('Ver lançamentos'));
+  expect(onOpenDay).toHaveBeenCalledWith(days[1]);
+  fireEvent(screen.getByTestId('horizon-chart-touch'), 'touchEnd', { nativeEvent: { locationX: 64 } });
+  fireEvent.press(screen.getByText('Ver lançamentos'));
+  expect(onOpenDay).toHaveBeenLastCalledWith(days[0]);
+  expect(screen.getByText('Menor saldo previsto')).toBeTruthy();
+});
+
+test('renders zero balances and recovers selection after changing the period data', () => {
+  const props = { period: 30, onPeriodChange: jest.fn(), onOpenDay: jest.fn() };
+  const first = { fullDate: new Date(2026, 8, 21).toISOString(), balance: 0 };
+  const next = { fullDate: new Date(2026, 9, 1).toISOString(), balance: 0 };
+  const result = render(<HorizonProjectionChart {...props} days={[first]} />);
+  result.rerender(<HorizonProjectionChart {...props} days={[next]} />);
+  fireEvent.press(screen.getByText('Ver lançamentos'));
+  expect(props.onOpenDay).toHaveBeenCalledWith(next);
+  result.rerender(<HorizonProjectionChart {...props} days={[]} />);
+  expect(screen.getByText('Sem dados para este período.')).toBeTruthy();
+});
