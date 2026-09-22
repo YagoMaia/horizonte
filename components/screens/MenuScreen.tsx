@@ -17,7 +17,7 @@ import { useStoreContext } from '@/context/StoreContext'
 import * as FileSystem from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
 import * as DocumentPicker from 'expo-document-picker'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { validateBackup } from '@/lib/backup'
 import { PRIMARY_COLORS } from '@/constants/theme'
 import { TabType, Trip } from '@/constants/types'
 
@@ -69,7 +69,7 @@ interface MenuScreenProps {
 export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpense }: MenuScreenProps) {
   const { colors, themeMode, setThemeMode, primaryColor, setPrimaryColor } = useTheme()
   // Puxamos a função 'monthlyBudgets' caso você a tenha exportado no StoreContext
-  const { accounts, transactions, monthlyBudgets, totalBalance, clearAllData } = useStoreContext()
+  const { accounts, transactions, totalBalance, clearAllData, restoreFromBackup, exportBackup } = useStoreContext()
 
   const [themeModalVisible, setThemeModalVisible] = useState(false)
   const [colorModalVisible, setColorModalVisible] = useState(false)
@@ -147,26 +147,7 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
   // --- CRIAR BACKUP (JSON COMPLETO) ---
   const handleCreateBackup = async () => {
     try {
-      // Lê as metas de poupança diretamente do AsyncStorage
-      let savingsGoals = null;
-      try {
-        const raw = await AsyncStorage.getItem('@horizonte:savings_goals');
-        if (raw) savingsGoals = JSON.parse(raw);
-      } catch (e) {
-        console.warn('Não foi possível ler metas de poupança para o backup:', e);
-      }
-
-      // Reúne todos os dados estruturais do aplicativo
-      const backupData = {
-        version: "1.1",
-        timestamp: new Date().toISOString(),
-        data: {
-          accounts,
-          transactions,
-          monthlyBudgets: monthlyBudgets || {},
-          savingsGoals,
-        }
-      };
+      const backupData = await exportBackup();
 
       const jsonString = JSON.stringify(backupData);
       const fileName = `Horizonte_Backup_${new Date().getTime()}.json`;
@@ -244,38 +225,14 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
         return;
       }
 
-      // 3. Valida a estrutura básica do arquivo
-      const extractedData = parsedData.data ? parsedData.data : parsedData; // Compatibilidade legada
-      if (!extractedData.accounts || !extractedData.transactions) {
-        Alert.alert('Erro', 'O arquivo de backup está corrompido ou incompleto.');
-        return;
-      }
+      let extractedData;
+      try { extractedData = validateBackup(parsedData); }
+      catch (error) { Alert.alert('Backup inválido', (error as Error).message); return; }
 
       const performRestore = async () => {
         try {
-          // Gravamos diretamente no AsyncStorage para garantir integridade estrutural
-          await AsyncStorage.setItem('@horizonte:accounts', JSON.stringify(extractedData.accounts));
-          await AsyncStorage.setItem('@horizonte:transactions', JSON.stringify(extractedData.transactions));
-          if (extractedData.tags) {
-            await AsyncStorage.setItem('@horizonte:tags', JSON.stringify(extractedData.tags));
-          }
-          if (extractedData.monthlyBudgets) {
-            await AsyncStorage.setItem('@horizonte:monthly_budgets', JSON.stringify(extractedData.monthlyBudgets));
-          }
-          if (extractedData.savingsGoals) {
-            await AsyncStorage.setItem('@horizonte:savings_goals', JSON.stringify(extractedData.savingsGoals));
-          }
-
-          // Exige recarregamento para que os React Hooks puxem a nova base limpa
-          const successMessage = Platform.OS === 'web' 
-            ? 'Backup restaurado com sucesso! A página será recarregada.' 
-            : 'Backup restaurado. Por favor, feche e abra o aplicativo novamente para carregar os novos dados.';
-          
-          Alert.alert('Sucesso!', successMessage);
-          
-          if (Platform.OS === 'web') {
-            setTimeout(() => window.location.reload(), 1500);
-          }
+          await restoreFromBackup(parsedData);
+          Alert.alert('Sucesso!', 'Backup restaurado. Seus dados já foram recarregados.');
         } catch (err) {
           Alert.alert('Erro', 'Falha ao gravar os dados restaurados no dispositivo.');
         }

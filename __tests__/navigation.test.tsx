@@ -11,6 +11,7 @@ jest.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ colors: Colors.light, 
 jest.mock('@/context/StoreContext', () => ({ useStoreContext: () => mockStore }))
 jest.mock('@/hooks/useSavingsGoals', () => ({ useSavingsGoals: () => mockSavings }))
 jest.mock('@/hooks/useTrips', () => ({ useTrips: () => ({ trips: [] }) }))
+jest.mock('@/hooks/useHorizonAlerts', () => ({ useHorizonAlerts: jest.fn() }))
 jest.mock('@/components/AddTransactionModal', () => ({
   AddTransactionModal: ({ visible, initialAccountId }: any) => {
     const React = require('react')

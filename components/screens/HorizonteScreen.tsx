@@ -110,6 +110,12 @@ export function HorizonteScreen() {
 
   const [viewMode, setViewMode] = useState<"list" | "grid" | "chart">("list");
   const [chartPeriod, setChartPeriod] = useState(30);
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
+  const nextView = viewMode === 'list'
+    ? { mode: 'grid', icon: 'grid', label: 'Ver mapa de saldos' } as const
+    : viewMode === 'grid'
+      ? { mode: 'chart', icon: 'analytics', label: 'Ver gráfico de saldos' } as const
+      : { mode: 'list', icon: 'list', label: 'Ver lista de saldos' } as const;
 
   // Sem preferência salva, todas as contas participam do Horizonte. Depois
   // que o usuário ajusta a seleção, usamos somente os IDs persistidos.
@@ -871,6 +877,16 @@ export function HorizonteScreen() {
           </Text>
           <View style={styles.monthNavActions}>
             <TouchableOpacity
+              onPress={() => changeViewMode(nextView.mode)}
+              accessibilityRole="button"
+              accessibilityLabel={nextView.label}
+              accessibilityHint={`Visualização atual: ${viewMode === 'list' ? 'Lista' : viewMode === 'grid' ? 'Mapa' : 'Gráfico'}. Toque para alternar.`}
+              style={[styles.configBtn, { backgroundColor: colors.secondary }]}
+              hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+            >
+              <Ionicons name={nextView.icon} size={16} color={colors.foreground} />
+            </TouchableOpacity>
+            <TouchableOpacity
               onPress={() => setConfigModalVisible(true)}
               accessibilityRole="button"
               accessibilityLabel="Configurar projeção"
@@ -921,14 +937,14 @@ export function HorizonteScreen() {
             >
               {formatCurrency(activeBalance)}
             </Text>
-            {activeGoalIds.length > 0 && activeGoalsBalance > 0 && (
+            {summaryExpanded && activeGoalIds.length > 0 && activeGoalsBalance > 0 && (
               <Text style={{ fontSize: 11, color: colors.mutedForeground, marginTop: 2 }} numberOfLines={1}>
                 {`inclui ${activeGoalIds.length} meta${activeGoalIds.length > 1 ? 's' : ''} · `}
                 <Text style={{ color: '#388E3C' }}>{formatCurrency(activeGoalsBalance)}</Text>
               </Text>
             )}
           </View>
-          <View style={styles.budgetRight}>
+          {summaryExpanded && <View style={styles.budgetRight}>
             <Text
               style={[styles.dailyLabel, { color: colors.mutedForeground }]}
               numberOfLines={1}
@@ -958,10 +974,23 @@ export function HorizonteScreen() {
                 </Text>
               </TouchableOpacity>
             )}
-          </View>
+          </View>}
         </View>
       </View>
 
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={summaryExpanded ? "Ocultar resumo" : "Mostrar resumo"}
+        accessibilityState={{ expanded: summaryExpanded }}
+        onPress={() => setSummaryExpanded((expanded) => !expanded)}
+        style={[styles.summaryToggle, { backgroundColor: colors.secondary }]}
+      >
+        <Text style={[styles.summaryToggleText, { color: colors.primaryText }]}>
+          {summaryExpanded ? "Ocultar resumo" : "Mostrar resumo"}
+        </Text>
+        <Ionicons name={summaryExpanded ? "chevron-up" : "chevron-down"} size={20} color={colors.primaryText} />
+      </TouchableOpacity>
+      {summaryExpanded && (
       <View
         style={[
           styles.summaryStrip,
@@ -1028,21 +1057,8 @@ export function HorizonteScreen() {
           </Text>
         </View>
       </View>
+      )}
 
-
-      <View style={styles.viewSelector}>
-        {([
-          { mode: 'list', label: 'Lista' },
-          { mode: 'grid', label: 'Mapa' },
-          { mode: 'chart', label: 'Gráfico' },
-        ] as const).map(item => (
-          <TouchableOpacity key={item.mode} accessibilityRole="button" accessibilityState={{ selected: viewMode === item.mode }}
-            onPress={() => changeViewMode(item.mode)}
-            style={[styles.viewOption, { backgroundColor: viewMode === item.mode ? colors.primary : colors.secondary }]}>
-            <Text style={{ color: viewMode === item.mode ? colors.primaryText : colors.foreground, fontWeight: '600' }}>{item.label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
       {viewMode === "chart" ? (
         <HorizonProjectionChart days={chartDays} period={chartPeriod} onPeriodChange={setChartPeriod} onOpenDay={setSelectedDay} />
       ) : viewMode === "grid" ? (
@@ -1449,8 +1465,12 @@ export function HorizonteScreen() {
 }
 
 const styles = StyleSheet.create({
-  viewSelector: { flexDirection: 'row', gap: 8, marginHorizontal: 20, marginBottom: 12 },
-  viewOption: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  summaryToggle: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginHorizontal: 20, marginTop: 8, marginBottom: 12, paddingHorizontal: 14, paddingVertical: 10,
+    minHeight: 48, borderRadius: 12, gap: 12,
+  },
+  summaryToggleText: { flex: 1, fontSize: 14, fontWeight: '600' },
   monthNav: {
     flexDirection: "row",
     alignItems: "center",

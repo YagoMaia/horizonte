@@ -18,3 +18,14 @@ jest.mock('react-native-gesture-handler', () => {
 jest.mock('expo-file-system', () => ({}))
 jest.mock('expo-sharing', () => ({}))
 jest.mock('expo-document-picker', () => ({}))
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  SchedulableTriggerInputTypes: { DATE: 'date' }, AndroidImportance: { DEFAULT: 3, MAX: 5 },
+  getPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  requestPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  scheduleNotificationAsync: jest.fn(async () => 'notification-id'),
+  cancelScheduledNotificationAsync: jest.fn(async () => undefined),
+  cancelAllScheduledNotificationsAsync: jest.fn(async () => undefined),
+}))
+jest.mock('expo-device', () => ({ isDevice: false }))

@@ -1,3 +1,6 @@
+import { createBackup, restoreBackup } from '@/lib/backup';
+import { emitAppEvent } from '@/lib/appEvents';
+import { clearProjectionNotification } from '@/lib/projectionNotifications';
 // hooks/useStore.ts
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -281,7 +284,22 @@ export function useStore() {
     [withWriteLock],
   );
 
+  const exportBackup = useCallback(() => withWriteLock(createBackup), [withWriteLock]);
+  const restoreFromBackup = useCallback((input: unknown) => withWriteLock(async () => {
+    await restoreBackup(input);
+    try {
+      await clearProjectionNotification();
+      await cancelAllNotifications();
+      await clearNotificationRegistry();
+    } catch (error) {
+      console.error('Dados restaurados; falha ao limpar notificações antigas:', error);
+    } finally {
+      emitAppEvent('restored');
+    }
+  }), [withWriteLock]);
+
   const clearAllData = useCallback(async () => {
+    await clearProjectionNotification();
     await cancelAllNotifications();
     await clearNotificationRegistry();
     await AsyncStorage.multiRemove([
@@ -1020,6 +1038,8 @@ export function useStore() {
       saveAccounts,
       saveAccountChange,
       clearAllData,
+      restoreFromBackup,
+      exportBackup,
       payCreditCardInvoice,
       anticipateCreditCardPayment,
       deleteMultipleTransactions,
@@ -1055,6 +1075,8 @@ export function useStore() {
       saveAccounts,
       saveAccountChange,
       clearAllData,
+      restoreFromBackup,
+      exportBackup,
       payCreditCardInvoice,
       anticipateCreditCardPayment,
       deleteMultipleTransactions,

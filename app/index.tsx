@@ -26,6 +26,7 @@ import { GoalDetailScreen } from '@/components/screens/GoalDetailScreen'
 import { ReportsScreen } from '@/components/screens/ReportsScreen'
 import { OrcamentoScreen } from '@/components/screens/OrcamentoScreen'
 import { useSavingsGoals } from '@/hooks/useSavingsGoals'
+import { useHorizonAlerts } from '@/hooks/useHorizonAlerts'
 import { useTrips } from '@/hooks/useTrips'
 import { ViagensScreen } from '@/components/screens/ViagensScreen'
 import { TripDetailScreen } from '@/components/screens/TripDetailScreen'
@@ -37,6 +38,7 @@ export default function HomePage() {
   const store = useStoreContext()
   const savingsGoalsProps = useSavingsGoals()
   const tripsProps = useTrips()
+  useHorizonAlerts(store, savingsGoalsProps.goals, savingsGoalsProps.loading)
   const { goals, deposits, processOverdueRecurrences, syncWithTransactions, addDeposit } = savingsGoalsProps
   const [activeTab, setActiveTab] = useState<TabType>('saldos')
   const [initialCardId, setInitialCardId] = useState<string | undefined>()

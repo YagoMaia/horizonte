@@ -140,6 +140,7 @@ export async function scheduleCardDueNotification(account: Account) {
 }
 
 export async function cancelAllNotifications() {
+  await reconciliationQueue;
   await Notifications.cancelAllScheduledNotificationsAsync();
 }
 

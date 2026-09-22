@@ -32,6 +32,38 @@ $$\text{Saldo}_d = \text{Saldo}_{d-1} + \text{Receitas}_d - \text{DespesasDébit
 
 ---
 
+### Planejamento, reserva e cenários
+
+O motor compartilhado está em `lib/horizonProjection.ts`. Transferências entre
+contas e metas selecionadas são neutras; entradas e saídas dessa seleção alteram
+a liquidez, inclusive quando a origem ou o destino é uma meta. Vencimentos de
+fatura no dia 29, 30 ou 31 são limitados ao último dia do mês de vencimento.
+
+Em **Horizonte → Planejar e simular**, a reserva mínima define o piso de saldo
+desejado. O valor adicional disponível hoje é o menor saldo projetado dos próximos
+90 dias menos a reserva, limitado a zero. O limite adicional diário considera o
+saldo de cada dia dividido pelo número de dias decorridos, sempre após descontar
+a reserva, e escolhe o menor resultado. Valores são arredondados para baixo em
+centavos. Esses limites são alternativas: não devem ser somados. Os gastos e o
+orçamento diário já presentes na projeção continuam descontados.
+
+Uma simulação adiciona receitas ou despesas temporárias ao mesmo motor. O valor
+total é distribuído em parcelas mensais com preservação dos centavos. Datas de
+fim de mês são limitadas ao último dia do mês; compras no cartão seguem o ciclo
+da fatura. A tela e o gráfico exibem o cenário; a comparação de saldo final,
+menor saldo e data crítica considera 90 dias a partir de hoje. Parcelas fora
+dessa janela podem ser consultadas navegando pelos meses. Encerrar a simulação
+ou sair da tela descarta o cenário, sem criar lançamentos reais.
+
+Alertas locais são opcionais, com antecedência de 1 a 30 dias (padrão: 3).
+Usam somente a projeção real dos próximos 90 dias e informam a primeira data
+abaixo da reserva e as maiores saídas até ela. A aplicação reconcilia esses
+alertas também fora da aba Horizonte, ao atualizar dados, preferências ou o dia.
+Se a antecedência já passou, o aviso é agendado para um minuto depois. Sem risco
+ou com alertas desativados, o agendamento é cancelado. O sistema operacional
+entrega o aviso já agendado com o app fechado; o recálculo ocorre com o app ativo.
+Na web, os avisos permanecem na tela, sem notificação local.
+
 ## 2. Ciclo Contábil do Cartão de Crédito
 
 O cartão de crédito opera em um modelo de duas etapas para garantir que o fluxo de caixa reflita a realidade:

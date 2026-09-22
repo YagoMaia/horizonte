@@ -31,7 +31,9 @@ constants/types.ts + lib/ (tipos, cálculos e utilitários puros)
 | Alterar estado financeiro, contas ou transações | `context/StoreContext.tsx`, `hooks/useStore.ts`, `constants/types.ts` |
 | Trabalhar com metas | `hooks/useSavingsGoals.ts`, `components/screens/GoalsScreen.tsx`, `components/screens/GoalDetailScreen.tsx` |
 | Alterar telas e fluxo de lançamento | `components/AddTransactionModal.tsx`, `components/TransactionDetailModal.tsx`, `components/screens/SaldosScreen.tsx` |
-| Alterar projeção financeira | `components/screens/HorizonteScreen.tsx`, `hooks/useStore.ts`, `lib/utils.ts` |
+| Alterar projeção financeira e cenários | `components/screens/HorizonteScreen.tsx`, `lib/horizonProjection.ts`, `lib/planning.ts`, `components/HorizonPlanning.tsx` |
+| Alterar backup e restauração | `lib/backup.ts`, `components/screens/MenuScreen.tsx`, `hooks/useStore.ts` |
+| Alterar alertas da projeção | `hooks/useHorizonAlerts.ts`, `hooks/usePlanningSettings.ts`, `lib/projectionNotifications.ts` |
 | Alterar faturas/cartões | `components/screens/CartaoScreen.tsx`, `hooks/useStore.ts`, `constants/types.ts` |
 | Alterar relatórios | `components/screens/ReportsScreen.tsx`, `components/screens/reports/`, `hooks/useReportsData.ts` |
 | Alterar orçamento | `components/screens/OrcamentoScreen.tsx`, `components/screens/orcamento/` |

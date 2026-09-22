@@ -102,6 +102,32 @@ O aplicativo armazena seu estado localmente utilizando chaves padronizadas com o
 
 ## 4. Gerenciamento de Concorrência (Write-Lock Pattern)
 
+### Backup completo e restauração
+
+`lib/backup.ts` exporta o formato `2.0`, incluindo contas, transações, metas e
+recorrências de aportes, viagens, orçamentos, despesas recorrentes, divisão e
+classificações do orçamento, seleções do Horizonte, tema, cor, modo de visualização
+e planejamento (`@horizonte:planning`). Identificadores de notificações locais
+não fazem parte do backup, pois pertencem ao dispositivo.
+
+Arquivos legados sem envelope ou nas versões `1.0` e `1.1` continuam aceitos.
+As estruturas são validadas antes de gravar; campos opcionais ausentes removem
+os valores anteriores para impedir mistura com os dados restaurados. A
+restauração guarda uma cópia anterior e tenta recuperá-la caso uma gravação falhe;
+isso não torna o AsyncStorage uma transação resistente à interrupção do processo.
+Exportação e restauração participam da fila de escrita da store. Após restaurar,
+os provedores são remontados para recarregar dados e preferências e recriar os
+agendamentos locais. Não é necessário fechar o app manualmente.
+
+### Projeção compartilhada
+
+`lib/horizonProjection.ts` contém o cálculo puro usado pela tela e por
+`useHorizonAlerts`, montado em `app/index.tsx`. `lib/planning.ts` calcula os limites
+extras, datas críticas e parcelas temporárias. `usePlanningSettings` sincroniza
+preferências de planejamento entre a tela e os alertas por eventos locais.
+`lib/projectionNotifications.ts` serializa a reconciliação e mantém um registro
+separado dos lembretes de transações e faturas.
+
 Para evitar que operações concorrentes de leitura e escrita no `AsyncStorage` gerem sobrescrita de dados ou estados corrompidos, os hooks principais (`useStore` e `useSavingsGoals`) implementam o padrão de **Write Lock**:
 
 ```typescript

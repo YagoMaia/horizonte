@@ -1,3 +1,5 @@
+import React, { useEffect, useState } from 'react'
+import { subscribeAppEvent } from '@/lib/appEvents'
 // app/_layout.tsx
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -19,10 +21,12 @@ function AppContent() {
 }
 
 export default function RootLayout() {
+  const [generation, setGeneration] = useState(0)
+  useEffect(() => subscribeAppEvent('restored', () => setGeneration(v => v + 1)), [])
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <ThemeProvider>
+        <ThemeProvider key={generation}>
           <StoreProvider>
             <AppContent />
           </StoreProvider>
