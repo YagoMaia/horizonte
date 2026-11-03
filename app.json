@@ -2,7 +2,7 @@
   "expo": {
     "name": "Horizonte",
     "slug": "horizonte",
-    "version": "1.0.13",
+    "version": "1.0.14",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "splash": {
@@ -27,7 +27,7 @@
         "backgroundColor": "#FF7043"
       },
       "package": "com.horizonte.financas",
-      "versionCode": 13
+      "versionCode": 14
     },
     "plugins": [
       "expo-router"
