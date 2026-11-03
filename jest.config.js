@@ -16,7 +16,10 @@ module.exports = {
     ],
   },
   transformIgnorePatterns: [
-    'node_modules/(?!(react-native|@react-native|expo|@expo|expo-.*|@expo/.*|react-native-reanimated|react-native-gesture-handler|react-native-screens|react-native-safe-area-context|@react-native-async-storage/async-storage|react-native-svg|react-native-chart-kit|date-fns)/)',
+    // O pnpm instala pacotes em `node_modules/.pnpm/<pacote>@<versao>/node_modules/<pacote>`,
+    // então o nome real aparece depois de um segundo `node_modules/`. O prefixo opcional
+    // `.pnpm/` e as alternativas sem `/` final mantêm o padrão válido também no layout plano do npm.
+    'node_modules/(?!(?:\\.pnpm/)?((jest-)?react-native|@react-native|expo|@expo|expo-.*|react-native-.*|date-fns))',
   ],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   setupFilesAfterEnv: ['<rootDir>/test/setup-ui.ts'],
