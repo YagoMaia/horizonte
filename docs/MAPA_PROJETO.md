@@ -102,10 +102,26 @@ voltar fica preso no modal.
 6. Todo `Modal` novo precisa de `onRequestClose`: sem ele o botão voltar do
    Android abre o modal e não consegue fechá-lo.
 
+## Build Android
+
+```bash
+pnpm build:release   # bumpa versão, roda prebuild e gera Horizonte-v<versão>.apk na raiz
+```
+
+- Gerencie as dependências com **pnpm**. O `nodeLinker: hoisted` em `pnpm-workspace.yaml`
+  é obrigatório: sem layout hoisted o `@expo/metro-config` não encontra `expo-asset`
+  e o bundle da release falha.
+- O Gradle do projeto exige JDK 17–22. Se o `java` do PATH for mais novo, aponte
+  `JAVA_HOME` para um JDK compatível antes de rodar o build.
+- Ao trocar o gerenciador de pacotes ou o layout do `node_modules`, apague
+  `android/build/generated/autolinking/`. O React Native cacheia `autolinking.json`
+  e só o reavalia quando os lockfiles mudam; um cache antigo gera imports
+  incorretos (ex.: `expo.core.ExpoModulesPackage`) e o `:app` não compila.
+
 ## Testes e verificação
 
 ```bash
-npm test
+pnpm test
 npx tsc --noEmit
 ```
 

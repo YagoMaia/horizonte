@@ -1,0 +1,4 @@
+# pnpm 10+ lê as configurações daqui; o `node-linker` no .npmrc deixou de ser aplicado.
+# O layout hoisted é obrigatório para o toolchain do Expo/Metro: o `@expo/metro-config`
+# procura pacotes como `expo-asset` na raiz do node_modules.
+nodeLinker: hoisted
