@@ -32,6 +32,7 @@ import { ViagensScreen } from '@/components/screens/ViagensScreen'
 import { TripDetailScreen } from '@/components/screens/TripDetailScreen'
 import { TripFormModal } from '@/components/TripFormModal'
 import { Trip } from '@/constants/types'
+import { useBackNavigation } from '@/hooks/useBackNavigation'
 
 export default function HomePage() {
   const { colors, isDark, setThemeMode, isHydrated = true } = useTheme()
@@ -40,7 +41,6 @@ export default function HomePage() {
   const tripsProps = useTrips()
   useHorizonAlerts(store, savingsGoalsProps.goals, savingsGoalsProps.loading)
   const { goals, deposits, processOverdueRecurrences, syncWithTransactions, addDeposit } = savingsGoalsProps
-  const [activeTab, setActiveTab] = useState<TabType>('saldos')
   const [initialCardId, setInitialCardId] = useState<string | undefined>()
   const [modalVisible, setModalVisible] = useState(false)
   const [tripFormVisible, setTripFormVisible] = useState(false)
@@ -51,6 +51,17 @@ export default function HomePage() {
   // Internal navigation state for "viagens" tab
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
   const [tripToEdit, setTripToEdit] = useState<Trip | undefined>()
+
+  // Abas em pilha: o botão voltar fecha a tela de detalhe, depois anda pelo
+  // histórico de abas e só encerra o app na segunda pressão seguida.
+  const closeDetail = useCallback(() => {
+    setSelectedGoal(null)
+    setSelectedTrip(null)
+  }, [])
+  const { activeTab, navigate, exitHintVisible } = useBackNavigation({
+    hasDetailOpen: !!selectedGoal || !!selectedTrip,
+    onCloseDetail: closeDetail,
+  })
 
   // 👉 Estado para armazenar valores padrão dinâmicos para o modal
   const [defaultValues, setDefaultValues] = useState<{
@@ -66,15 +77,15 @@ export default function HomePage() {
     }
     if (tab !== 'metas') setSelectedGoal(null);
     if (tab !== 'viagens') setSelectedTrip(null);
-    setActiveTab(tab);
-  }, []);
+    navigate(tab);
+  }, [navigate]);
 
   const handleOpenCreditCard = useCallback((card: Account) => {
     if (card.type !== 'cartao_credito') return;
     setInitialCardId(card.id);
     setDefaultValues({ accountId: card.id, type: 'despesa' });
-    setActiveTab('cartao');
-  }, []);
+    navigate('cartao');
+  }, [navigate]);
 
   const handleSelectCard = useCallback((card: Account | null) => {
     const newAccountId = card?.id;
@@ -189,7 +200,7 @@ export default function HomePage() {
           trips={tripsProps.trips}
           onCreateTrip={() => {
             setTripToEdit(undefined);
-            setActiveTab('viagens');
+            navigate('viagens');
             setTripFormVisible(true);
           }}
           onAddTripExpense={(trip) => {
@@ -299,6 +310,17 @@ export default function HomePage() {
         {renderScreen()}
       </View>
 
+      {/* Confirmação de saída: a segunda pressão seguida no voltar encerra o app */}
+      {exitHintVisible && (
+        <View
+          pointerEvents="none"
+          accessibilityLiveRegion="polite"
+          style={[styles.exitHint, { backgroundColor: colors.hero }]}
+        >
+          <Text style={[styles.exitHintText, { color: colors.heroForeground }]}>Pressione voltar novamente para sair</Text>
+        </View>
+      )}
+
       {/* Bottom Nav */}
       <BottomNavigation
         activeTab={activeTab}
@@ -398,4 +420,9 @@ const styles = StyleSheet.create({
   },
   horizonBtnText: { fontSize: 13, fontWeight: '500' },
   content: { flex: 1, width: '100%', maxWidth: Layout.maxWidth, alignSelf: 'center' },
+  exitHint: {
+    position: 'absolute', left: 0, right: 0, bottom: 100, marginHorizontal: Layout.page,
+    paddingVertical: 11, paddingHorizontal: 16, borderRadius: 14,
+  },
+  exitHintText: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
 })

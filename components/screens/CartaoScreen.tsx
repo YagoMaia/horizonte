@@ -775,7 +775,7 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
       )}
 
       {/* ─── Payment Modal ────────────────────────────────────────── */}
-      <Modal visible={isPaymentModalOpen} transparent animationType='slide'>
+      <Modal visible={isPaymentModalOpen} transparent animationType='slide' onRequestClose={() => setIsPaymentModalOpen(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>Pagar Fatura</Text>
@@ -808,7 +808,7 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
       </Modal>
 
       {/* ─── Anticipate Modal ─────────────────────────────────────── */}
-      <Modal visible={isAnticipateModalOpen} transparent animationType='slide'>
+      <Modal visible={isAnticipateModalOpen} transparent animationType='slide' onRequestClose={() => setIsAnticipateModalOpen(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>Antecipar Pagamento</Text>
@@ -857,7 +857,7 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
       </Modal>
 
       {/* ─── Options Modal ────────────────────────────────────────── */}
-      <Modal visible={optionsModalVisible} transparent animationType="fade">
+      <Modal visible={optionsModalVisible} transparent animationType="fade" onRequestClose={() => setOptionsModalVisible(false)}>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setOptionsModalVisible(false)}>
           <View style={[styles.optionsMenu, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.optionsTitle, { color: colors.foreground }]}>{selectedTx?.description}</Text>
@@ -885,7 +885,7 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
       </Modal>
 
       {/* ─── Simulation Modal ─────────────────────────────────────── */}
-      <Modal visible={isSimModalOpen} transparent animationType='slide'>
+      <Modal visible={isSimModalOpen} transparent animationType='slide' onRequestClose={() => setIsSimModalOpen(false)}>
         <View style={styles.modalOverlay}>
           <ScrollView
             contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}

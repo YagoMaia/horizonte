@@ -237,7 +237,7 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
     for (let y = currentYear - 5; y <= currentYear + 10; y++) fastYears.push(y);
 
     return (
-      <Modal transparent={true} visible={!!calendarTarget} animationType='fade'>
+      <Modal transparent={true} visible={!!calendarTarget} animationType='fade' onRequestClose={() => setCalendarTarget(null)}>
         <View style={styles.calendarOverlay}>
           <View
             style={[

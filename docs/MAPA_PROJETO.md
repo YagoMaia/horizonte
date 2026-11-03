@@ -28,6 +28,7 @@ constants/types.ts + lib/ (tipos, cálculos e utilitários puros)
 | Objetivo | Arquivos principais |
 |---|---|
 | Entender inicialização, abas e modais globais | `app/_layout.tsx`, `app/index.tsx` |
+| Alterar navegação entre abas e botão voltar | `hooks/useBackNavigation.ts`, `lib/navigationHistory.ts`, `app/index.tsx` |
 | Alterar estado financeiro, contas ou transações | `context/StoreContext.tsx`, `hooks/useStore.ts`, `constants/types.ts` |
 | Trabalhar com metas | `hooks/useSavingsGoals.ts`, `components/screens/GoalsScreen.tsx`, `components/screens/GoalDetailScreen.tsx` |
 | Alterar telas e fluxo de lançamento | `components/AddTransactionModal.tsx`, `components/TransactionDetailModal.tsx`, `components/screens/SaldosScreen.tsx` |
@@ -78,6 +79,16 @@ O pagamento da fatura gera o débito correspondente e as telas analíticas
 evitam somá-lo novamente às compras individuais. As regras completas estão em
 `DOMINIO_FINANCEIRO.md`.
 
+### Botão voltar (Android)
+
+O app tem uma única rota no Expo Router: as abas e os detalhes são estado
+interno de `app/index.tsx`. A pilha de abas vive em `lib/navigationHistory.ts`
+(lógica pura) e `hooks/useBackNavigation.ts` a conecta ao `BackHandler`. A ordem
+do voltar é: tela de detalhe aberta → aba anterior do histórico → aviso "pressione
+novamente para sair" → encerrar o app. Vá para o Início colapsa o histórico.
+Modais não passam por aí: cada `Modal` precisa de `onRequestClose`, senão o
+voltar fica preso no modal.
+
 ## Regras de alteração
 
 1. Comece por `constants/types.ts` ao criar ou modificar uma entidade.
@@ -88,6 +99,8 @@ evitam somá-lo novamente às compras individuais. As regras completas estão em
    fatura.
 5. Ao adicionar uma tela, conecte a navegação em `app/index.tsx` e atualize
    este mapa e `ARCHITECTURE.md` se a nova área for estável.
+6. Todo `Modal` novo precisa de `onRequestClose`: sem ele o botão voltar do
+   Android abre o modal e não consegue fechá-lo.
 
 ## Testes e verificação
 

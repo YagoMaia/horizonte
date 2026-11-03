@@ -1,10 +1,19 @@
 import React from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { Account } from '@/constants/types'
 import { Colors } from '@/constants/theme'
 import HomePage from '@/app/index'
 import { CartaoScreen } from '@/components/screens/CartaoScreen'
 import { buildTransactionIndexes } from '@/lib/transactionIndexes'
+
+// O BackHandler real é específico do Android; o mock do próprio React Native registra as
+// assinaturas e expõe mockPressBack/exitApp para simular a pressão do botão voltar.
+jest.mock('react-native/Libraries/Utilities/BackHandler', () =>
+  require('react-native/Libraries/Utilities/__mocks__/BackHandler.js'))
+const backHandler = jest.requireMock('react-native/Libraries/Utilities/BackHandler') as {
+  mockPressBack: () => void
+  exitApp: jest.Mock
+}
 
 jest.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ colors: Colors.light, isDark: false,
   themeMode: 'light', primaryColor: '#E64A19', setThemeMode: jest.fn(), setPrimaryColor: jest.fn() }) }))
@@ -28,10 +37,19 @@ jest.mock('@/components/screens/HorizonteScreen', () => ({ HorizonteScreen: () =
 jest.mock('@/components/screens/ContasScreen', () => ({ ContasScreen: () => {
   const { Text } = require('react-native'); return <Text>Contas abertas</Text>
 } }))
-jest.mock('@/components/screens/GoalsScreen', () => ({ GoalsScreen: () => {
-  const { Text } = require('react-native'); return <Text>Metas abertas</Text>
+jest.mock('@/components/screens/GoalsScreen', () => ({ GoalsScreen: ({ goals, onGoalPress }: any) => {
+  const React = require('react'); const { Text, TouchableOpacity } = require('react-native')
+  if (!goals.length) return <Text>Metas abertas</Text>
+  return (
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Abrir meta ${goals[0].name}`}
+      onPress={() => onGoalPress(goals[0])}>
+      <Text>Metas abertas</Text>
+    </TouchableOpacity>
+  )
 } }))
-jest.mock('@/components/screens/GoalDetailScreen', () => ({ GoalDetailScreen: () => null }))
+jest.mock('@/components/screens/GoalDetailScreen', () => ({ GoalDetailScreen: () => {
+  const { Text } = require('react-native'); return <Text>Detalhe da meta</Text>
+} }))
 jest.mock('@/components/screens/ReportsScreen', () => ({ ReportsScreen: () => {
   const { Text } = require('react-native'); return <Text>Análises abertas</Text>
 } }))
@@ -53,10 +71,14 @@ const mockAccounts: Account[] = [
 const mockStore = { accounts: mockAccounts, transactions: [], loading: false, totalBalance: 2000,
   transactionIndexes: buildTransactionIndexes([]),
   addTransaction: jest.fn(), monthlyBudgets: {}, clearAllData: jest.fn() }
-const mockSavings = { goals: [], deposits: [], loading: false, processOverdueRecurrences: jest.fn(),
+const mockSavings = { goals: [] as any[], deposits: [], loading: false, processOverdueRecurrences: jest.fn(),
   syncWithTransactions: jest.fn(), addDeposit: jest.fn() }
 
-beforeEach(() => { mockStore.accounts = mockAccounts })
+beforeEach(() => {
+  mockStore.accounts = mockAccounts
+  mockSavings.goals = []
+  backHandler.exitApp.mockClear()
+})
 
 test('opens the tapped credit card from Home and uses it for the next transaction', async () => {
   render(<HomePage />)
@@ -110,4 +132,55 @@ test('invalid initial IDs fall back; removing the selected card selects the rema
   mockStore.accounts = mockAccounts.slice(0, 2)
   result.rerender(<CartaoScreen onSelectCard={onSelectCard} />)
   await waitFor(() => expect(onSelectCard).toHaveBeenLastCalledWith(mockAccounts[1]))
+})
+
+test('back button returns to the previous tab instead of closing the app', async () => {
+  render(<HomePage />)
+  fireEvent.press(await screen.findByRole('button', { name: 'Gerenciar contas' }))
+  expect(screen.getByText('Contas abertas')).toBeTruthy()
+
+  act(() => { backHandler.mockPressBack() })
+
+  expect(screen.queryByText('Contas abertas')).toBeNull()
+  expect(backHandler.exitApp).not.toHaveBeenCalled()
+})
+
+test('back button walks the tab history back to Home', async () => {
+  render(<HomePage />)
+  fireEvent.press(await screen.findByRole('tab', { name: 'Menu' }))
+  fireEvent.press(screen.getByRole('button', { name: 'Viagens' }))
+  expect(screen.getByText('Viagens abertas')).toBeTruthy()
+
+  act(() => { backHandler.mockPressBack() })
+  expect(screen.queryByText('Viagens abertas')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Viagens' })).toBeTruthy()
+
+  act(() => { backHandler.mockPressBack() })
+  expect(screen.queryByRole('button', { name: 'Viagens' })).toBeNull()
+  expect(backHandler.exitApp).not.toHaveBeenCalled()
+})
+
+test('back button closes the goal detail before leaving the tab', async () => {
+  mockSavings.goals = [{ id: 'goal-1', name: 'Viagem de carro' }]
+  render(<HomePage />)
+  fireEvent.press(await screen.findByRole('tab', { name: 'Metas' }))
+  fireEvent.press(screen.getByRole('button', { name: 'Abrir meta Viagem de carro' }))
+  expect(screen.getByText('Detalhe da meta')).toBeTruthy()
+
+  act(() => { backHandler.mockPressBack() })
+
+  expect(screen.queryByText('Detalhe da meta')).toBeNull()
+  expect(screen.getByText('Metas abertas')).toBeTruthy()
+  expect(backHandler.exitApp).not.toHaveBeenCalled()
+})
+
+test('on Home the first back press warns and the second one exits the app', () => {
+  render(<HomePage />)
+
+  act(() => { backHandler.mockPressBack() })
+  expect(screen.getByText('Pressione voltar novamente para sair')).toBeTruthy()
+  expect(backHandler.exitApp).not.toHaveBeenCalled()
+
+  act(() => { backHandler.mockPressBack() })
+  expect(backHandler.exitApp).toHaveBeenCalledTimes(1)
 })
