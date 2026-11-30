@@ -1,6 +1,6 @@
 {
   "name": "horizonte-rn",
-  "version": "1.0.14",
+  "version": "1.0.16",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
@@ -10,7 +10,8 @@
     "prebuild": "expo prebuild -p android",
     "build:debug": "npm run prebuild && cd android && gradlew assembleDebug",
     "build:release": "node scripts/build-release.js",
-    "test": "jest"
+    "test": "jest",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.2",
@@ -23,6 +24,7 @@
     "expo-device": "~7.0.3",
     "expo-document-picker": "~13.0.3",
     "expo-file-system": "~18.0.12",
+    "expo-haptics": "~14.0.1",
     "expo-linking": "7.0.5",
     "expo-notifications": "~0.29.14",
     "expo-router": "~4.0.0",

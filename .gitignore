@@ -45,3 +45,7 @@ node_modules
 .aider*
 Horizonte*
 graphify-out
+
+# personal exports & local analysis
+*.csv
+analise/
