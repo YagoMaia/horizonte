@@ -70,6 +70,7 @@ horizonte-rn/
 │   ├── useReportsData.ts       # Agregações e métricas para relatórios
 │   ├── useTheme.ts             # Consumo simplificado do tema ativo
 │   ├── useTransactionSearch.ts # Mecanismo de busca e filtragem avançada
+│   ├── useBackNavigation.ts    # Pilha de abas e comportamento do botão voltar
 │   └── useTrips.ts             # Estado e operações do módulo de viagens
 └── lib/                        # Utilitários e funções puras de domínio
     ├── utils.ts                # Formatação de moeda, datas e cálculos auxiliares
@@ -77,6 +78,7 @@ horizonte-rn/
     ├── goalValidation.ts       # Validações estritas de inputs para metas
     ├── exportUtils.ts          # Exportação de dados para CSV / JSON e compartilhamento
     ├── notifications.ts        # Utilitários para notificações locais (Expo Notifications)
+    ├── navigationHistory.ts    # Pilha de abas e decisão do botão voltar (Android)
     └── searchUtils.ts          # Normalização e busca de termos
 ```
 
@@ -173,3 +175,61 @@ As transações de cartão de crédito não abatem o saldo bancário de forma im
 - Compras parceladas geram registros com `installmentNumber` e `totalInstallments`.
 - Ao pagar a fatura via `payCreditCardInvoice`, as transações da fatura são marcadas como `paid: true` e uma transação de débito "Pagamento Fatura - [Nome do Cartão]" é gerada para abater a conta corrente de origem.
 - O motor do `SaldosScreen` e `ReportsScreen` aplica filtros anti-bitributação para que o pagamento da fatura não duplique despesas já contabilizadas individualmente.
+
+---
+
+## 7. Arquitetura do Módulo de Viagens (Trip Management)
+
+O módulo de viagens é projetado de forma isolada, mas consome dados de forma cross-cutting a partir do mestre de transações do `StoreContext`.
+
+### 7.1 Hook `useTrips` e Persistência
+- **Escrita Serializada**: Assim como o `useStore`, o hook `useTrips` encapsula mutações em contas de viagens usando uma fila de Promises baseada no padrão **Write-Lock** (`writeLock`). Isso impede que chamadas rápidas para criar, atualizar ou apagar viagens causem colisões de escrita no `AsyncStorage`.
+- **Chave de Armazenamento**: Os dados das viagens são salvos isoladamente sob a chave `@horizonte:trips`.
+
+### 7.2 Correlação de Entidades
+A conexão entre uma transação financeira e uma viagem é estabelecida no banco local pela chave `tripId` na interface `Transaction`. Os componentes que listam despesas e calculam orçamentos de viagens realizam filtragens puras em memória sobre o array global de transações da store, prevenindo duplicação de dados e garantindo sincronia instantânea quando uma transação de viagem é editada ou deletada.
+
+---
+
+## 8. Motor de Planejamento e Análise de Projeções (Planning Engine)
+
+A análise avançada de limites financeiros é processada em funções puras localizadas no arquivo `lib/planning.ts`, desacopladas da camada de renderização React Native.
+
+### 8.1 Janela de Projeção Dinâmica
+Os cálculos operam sobre uma janela móvel de **90 dias** a partir da data de hoje. O algoritmo `analyzePlan` recebe o array mapeado de saldos e transações futuras, ordenados cronologicamente, para extrair métricas de segurança.
+
+### 8.2 Drivers de Risco (Causas Raízes)
+Quando uma quebra de saldo (abaixo da reserva mínima) é identificada, o motor agrupa as saídas financeiras projetadas da data de hoje até a data crítica. Ele soma os valores categorizados por tipos (despesas diretas, faturas de cartões de crédito, transferências externas ou despesas do gasto diário planejado) e retorna a lista ordenada de forma decrescente para que a interface aponte de forma imediata onde estão os gargalos financeiros.
+
+---
+
+## 9. Sincronização em Background e Lembretes de Projeção
+
+O agendamento de avisos locais de projeção é processado de forma automática e reativa no ecossistema Horizonte.
+
+### 9.1 Reconciliação Determinística (`useHorizonAlerts`)
+Sempre que há mutação em transações, contas bancárias ou preferências de planejamento, o hook `useHorizonAlerts` (instanciado globalmente em `app/index.tsx`) é acionado para reconciliar os alertas:
+1. Ele recalcula a projeção para os próximos 90 dias com base nas novas configurações.
+2. Se não houver risco ou os alertas estiverem desativados, ele limpa todos os agendamentos anteriores no `Expo Notifications`.
+3. Se houver uma data crítica, ele calcula a data de aviso ideal (`projectionReminderDate`) subtraindo o período de antecedência (`leadDays`).
+4. Ele cancela agendamentos obsoletos e cria uma nova notificação local precisa para aquela data futura.
+
+---
+
+## 10. Pipeline de Backup, Validação e Restauração Transacional
+
+O mecanismo de backup (`lib/backup.ts`) opera como um pipeline de dados com validação rigorosa de esquema e transação simulada:
+
+```
+[Dados do AsyncStorage] ──> [Formatador JSON v2.0] ──> [Validador de Esquema (validators)] ──> [Arquivo de Backup]
+
+[Arquivo de Importação] ──> [Validador de Esquema] ──> [Cópia de Segurança Anterior] ──> [Escrita AsyncStorage]
+                                                                                               │
+                                                                       ┌───────────────────────┴───────────────────────┐
+                                                                (Sucesso)                                           (Falha)
+                                                                   ▼                                                   ▼
+                                                          [Remontagem do App]                               [Rollback Automático]
+```
+
+- **Validador de Esquema (Schema Validator)**: Cada campo participante do backup possui um validador específico no dicionário `validators` (que confere tipos primitivos, intervalos de valores e padrões estruturais das transações, contas e metas).
+- **Abstração de Falhas (Recoverable Multi-set)**: Durante a restauração, antes de modificar o armazenamento, o `restoreBackup` realiza uma leitura completa de todas as chaves existentes. Se a escrita múltipla falhar, o bloco `catch` restaura imediatamente as chaves originais, protegendo o usuário contra um banco de dados corrompido ou parcialmente preenchido.

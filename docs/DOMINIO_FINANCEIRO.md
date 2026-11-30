@@ -129,3 +129,66 @@ Transações passadas cujo campo `paid` permaneça como `false` disparam um bann
 
 ### 5.3 Rastreabilidade de Ajustes de Saldo
 Ao alterar o saldo de uma conta bancária manualmente na `ContasScreen`, o sistema calcula a diferença e gera uma transação de **"Ajuste de Saldo"** (receita ou despesa) para que o extrato e o fluxo contábil permaneçam auditáveis.
+
+---
+
+## 6. Planejamento de Viagens e Controle de Orçamento Dedicado
+
+O módulo de **Viagens (`ViagensScreen`)** permite segregar o orçamento de projetos específicos (ex: uma viagem de férias ou intercâmbio) sem misturar com o orçamento de despesas fixas ordinárias do mês:
+
+- **Estrutura de uma Viagem (`Trip`)**: Cada viagem é representada por atributos como `id`, `name`, `startDate`, `endDate`, `budget` (opcional), `destination`, `color` e `icon`.
+- **Rastreamento Dinâmico de Gastos**: As transações financeiras possuem um atributo opcional `tripId`. Toda transação do tipo `despesa` que tiver o `tripId` preenchido é automaticamente somada como parte do gasto acumulado daquela viagem.
+- **Progresso e Indicadores**:
+  - **Aproveitamento do Orçamento**: Calculado pela fração entre o gasto total acumulado e o limite planejado (`spent / budget`), representado por uma barra de progresso colorida.
+  - **Status da Viagem**: Determinado em tempo real comparando a data atual com o período configurado:
+    - `Planejada`: se a data atual é anterior a `startDate`.
+    - `Em andamento`: se a data atual está contida entre `startDate` e `endDate`.
+    - `Concluída`: se a data atual é posterior a `endDate`.
+  - **Detecção de Sobregasto**: Caso o gasto acumulado exceda o orçamento definido, a interface destaca o montante excedente com formatação de cor destrutiva (vermelho).
+
+---
+
+## 7. Simulações de Projeção e Limites de Gastos Adicionais
+
+O motor de simulação (`lib/planning.ts` e `lib/horizonProjection.ts`) permite analisar cenários hipotéticos sem alterar os lançamentos reais.
+
+### 7.1 Algoritmo de Preservação de Centavos
+Ao parcelar uma compra ou receita simulada em $N$ vezes, o sistema realiza a divisão exata dos centavos para evitar discrepâncias contábeis:
+1. O valor total é convertido em centavos inteiros (`cents = Math.round(amount * 100)`).
+2. Cada uma das $N$ parcelas recebe a porção inteira dividida (`Math.floor(cents / N)`).
+3. O resto da divisão (`cents % N`) é distribuído sequencialmente nas primeiras parcelas adicionando exatamente 1 centavo (`+ 0.01`) a cada uma, garantindo que o somatório das parcelas seja matematicamente idêntico ao valor original em reais.
+
+### 7.2 Regras do Ciclo de Faturas na Simulação
+Para compras simuladas com o método de pagamento `credito`, a parcela é agendada de acordo com o vencimento do cartão:
+- Se a compra ocorre antes do `closingDay`, a primeira parcela é debitada na fatura do mês atual.
+- Se ocorre no dia ou após o `closingDay`, ela passa para o mês subsequente.
+- Datas de vencimento no dia 29, 30 ou 31 são limitadas ao último dia do mês quando este for mais curto.
+
+### 7.3 Cálculo de Limites Disponíveis (Horizonte de 90 dias)
+O Horizonte calcula dois indicadores alternativos de liquidez para auxiliar na tomada de decisão (não devem ser somados):
+- **Gasto Adicional Disponível Hoje**: É o menor saldo diário projetado ao longo dos próximos 90 dias subtraído da reserva mínima configurada pelo usuário. Representa o maior valor que pode ser gasto imediatamente sem violar a reserva em nenhum dia futuro.
+$$\text{Disponível Hoje} = \max(0, \min_{d \in 90 \text{ dias}} (\text{Saldo}_d - \text{Reserva}))$$
+- **Limite Adicional Diário**: Indica o quanto o usuário pode gastar a mais por dia de forma sustentável ao longo dos próximos 90 dias. É calculado determinando-se, para cada dia futuro $d_i$ (onde $i$ é o número de dias decorridos de hoje), o excedente sobre a reserva dividido por $i$, escolhendo-se o menor resultado obtido.
+$$\text{Disponível Diário} = \max\left(0, \min_{i \in [1..90]} \frac{\text{Saldo}_{d_i} - \text{Reserva}}{i}\right)$$
+
+---
+
+## 8. Alertas Locais e Notificações de Risco Financeiro
+
+Para alertar o usuário sobre possíveis quebras de caixa com antecedência, o sistema integra a projeção diária às notificações locais do dispositivo:
+
+- **Cenário de Risco**: O sistema verifica continuamente os próximos 90 dias de fluxo projetado. Se em algum dia o saldo cair abaixo da reserva mínima especificada, esse dia é classificado como "Data Crítica".
+- **Antecedência do Alerta (`leadDays`)**: O usuário configura uma margem de aviso (entre 1 e 30 dias). O lembrete local é agendado para o momento correspondente a $\text{leadDays}$ antes da data crítica às 9h da manhã.
+- **Drivers de Risco**: O corpo da notificação lista os principais causadores da queda de saldo (maiores saídas agregadas por tipo ou categoria até aquela data, como despesas, faturas, transferências de saída ou gastos planejados), permitindo ao usuário tomar medidas preventivas.
+- **Neutralidade na Web**: Em ambientes web onde notificações locais não estão disponíveis ou permissões estão ausentes, os alertas são exibidos exclusivamente in-app em componentes de banner dinâmicos.
+
+---
+
+## 9. Protocolo de Backup e Restauração de Dados v2.0
+
+Para garantir a portabilidade total dos dados e evitar perda de informações, o Horizonte implementa um protocolo de backup robusto:
+
+- **Formato v2.0**: O arquivo de backup é estruturado como um JSON contendo metadados (versão, data de criação) e o objeto `data` contendo 15 chaves persistidas (contas, transações, metas de economia, viagens, orçamentos, classificações, preferências de tema e configurações de planejamento).
+- **Validação Estrita de Integridade**: Antes de efetuar a gravação de qualquer restauração de backup, o sistema valida os tipos de dados e a presença de chaves cruciais como `accounts` (com saldos numéricos válidos) e `transactions` (com datas e tipos coerentes), rejeitando arquivos corrompidos.
+- **Rollback de Segurança em Falhas**: Se a operação de escrita no `AsyncStorage` falhar no meio do processo, o sistema recupera a cópia de segurança obtida imediatamente antes da operação, revertendo todo o estado do armazenamento local para evitar corrupção parcial dos dados.
+- **Remontagem do App**: Após uma restauração bem-sucedida, os Provedores de Contexto do React React Native são remontados de forma limpa, provocando o recarregamento instantâneo das preferências visuais e o reagendamento dos alertas locais e metas de economia sem a necessidade de reinicialização forçada do aplicativo pelo usuário.
