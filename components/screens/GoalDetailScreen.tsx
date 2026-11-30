@@ -22,6 +22,7 @@ import {
 } from '@/lib/goalUtils';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { GoalFormModal } from '../GoalFormModal';
+import { AnimatedProgressBar } from '../ui/Motion';
 import { GoalDepositModal } from '../GoalDepositModal';
 import { GoalWithdrawModal } from '../GoalWithdrawModal';
 import { ConfirmDeleteModal } from '../ConfirmDeleteModal';
@@ -60,6 +61,7 @@ export function GoalDetailScreen({ goal: initialGoal, onBack, goals, deposits: a
   const [showDepositModal, setShowDepositModal] = useState(false);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [depositToDelete, setDepositToDelete] = useState<GoalDeposit | null>(null);
   const [showRecurrenceModal, setShowRecurrenceModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -227,51 +229,7 @@ export function GoalDetailScreen({ goal: initialGoal, onBack, goals, deposits: a
         </View>
         <TouchableOpacity
           style={{ padding: 8, marginLeft: 'auto' }}
-          onPress={() => {
-            Alert.alert(
-              'Excluir registro',
-              isRecurring
-                ? 'Este registro foi gerado pela recorrência automática. Tem certeza que deseja removê-lo?'
-                : 'Tem certeza que deseja remover este registro manual da meta?',
-              [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                  text: 'Excluir',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      // O syncWithTransactions cria depósitos com IDs determinísticos:
-                      //   resgate  → 'tx_withdraw_<txId>'
-                      //   aporte   → 'tx_<txId>'
-                      // Invertendo o padrão, obtemos o txId com segurança sem fallback por valor+data.
-                      let matchingTxId: string | null = null;
-                      if (item.id.startsWith('tx_withdraw_')) {
-                        matchingTxId = item.id.replace('tx_withdraw_', '');
-                      } else if (item.id.startsWith('tx_')) {
-                        matchingTxId = item.id.replace('tx_', '');
-                      } else {
-                        // Fallback para depósitos legados: tenta match exato por ID primeiro
-                        const byId = transactions.find((t) => t.id === item.id);
-                        if (byId) {
-                          matchingTxId = byId.id;
-                        }
-                        // Sem fallback por valor+data para evitar deleção errada
-                      }
-
-                      if (matchingTxId) {
-                        await deleteTransaction(matchingTxId);
-                      }
-
-                      // 2. Remover o registro de depósito da meta
-                      await deleteDeposit(item.id);
-                    } catch (e: any) {
-                      Alert.alert('Erro', e.message || 'Falha ao excluir registro.');
-                    }
-                  },
-                },
-              ]
-            );
-          }}
+          onPress={() => setDepositToDelete(item)}
         >
           <Ionicons name="trash-outline" size={20} color={colors.destructive} />
         </TouchableOpacity>
@@ -321,14 +279,13 @@ export function GoalDetailScreen({ goal: initialGoal, onBack, goals, deposits: a
               <Text style={[styles.progressLabel, { color: colors.mutedForeground }]}>Progresso</Text>
               <Text style={[styles.progressPercent, { color: colors.foreground }]}>{progress}%</Text>
             </View>
-            <View style={[styles.progressBarBg, { backgroundColor: colors.border }]}>
-              <View
-                style={[
-                  styles.progressBarFill,
-                  { backgroundColor: goal.color, width: `${progress}%` },
-                ]}
-              />
-            </View>
+            <AnimatedProgressBar
+              progress={progress}
+              color={goal.color}
+              trackColor={colors.border}
+              height={10}
+              borderRadius={5}
+            />
           </View>
 
           {/* Amounts */}
@@ -535,6 +492,37 @@ export function GoalDetailScreen({ goal: initialGoal, onBack, goals, deposits: a
         onConfirm={handleDelete}
         confirmText="Excluir"
         cancelText="Cancelar"
+      />
+
+      <ConfirmDeleteModal
+        visible={!!depositToDelete}
+        title="Excluir registro?"
+        description={
+          depositToDelete?.source === 'recurrence'
+            ? 'Este registro foi gerado pela recorrência automática. Tem certeza que deseja removê-lo?'
+            : 'Tem certeza que deseja remover este registro da meta?'
+        }
+        onClose={() => setDepositToDelete(null)}
+        onConfirm={async () => {
+          if (!depositToDelete) return;
+          let matchingTxId: string | null = null;
+          if (depositToDelete.id.startsWith('tx_withdraw_')) {
+            matchingTxId = depositToDelete.id.replace('tx_withdraw_', '');
+          } else if (depositToDelete.id.startsWith('tx_')) {
+            matchingTxId = depositToDelete.id.replace('tx_', '');
+          } else {
+            const byId = transactions.find((t) => t.id === depositToDelete.id);
+            if (byId) {
+              matchingTxId = byId.id;
+            }
+          }
+
+          if (matchingTxId) {
+            await deleteTransaction(matchingTxId);
+          }
+
+          await deleteDeposit(depositToDelete.id);
+        }}
       />
 
       <GoalRecurrenceModal

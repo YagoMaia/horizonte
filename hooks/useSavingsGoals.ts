@@ -483,31 +483,10 @@ export function useSavingsGoals(): UseSavingsGoalsReturn {
             const goalSnapshot = updatedGoals.find((g) => g.id === rec.goalId);
             if (!goalSnapshot) continue;
 
-            // 1. Add GoalDeposit record
-            const newDeposit: GoalDeposit = {
-              id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              goalId: rec.goalId,
-              amount: rec.amount,
-              date: dueDate.toISOString(),
-              accountId: rec.accountId,
-              source: 'recurrence',
-            };
-            updatedDeposits = [...updatedDeposits, newDeposit];
-
-            // 2. Update goal's accumulatedAmount in memory
-            updatedGoals = updatedGoals.map((g) =>
-              g.id === rec.goalId
-                ? {
-                    ...g,
-                    accumulatedAmount: g.accumulatedAmount + rec.amount,
-                    updatedAt: dueDate.toISOString(),
-                  }
-                : g
-            );
-
-            // 3. Fire addTransaction to debit from source account
+            // 1. Fire addTransaction first so the deposit uses the deterministic tx_<id>
+            let createdTxId: string | undefined;
             try {
-              await addTransaction({
+              const createdTx = await addTransaction({
                 description: `Aporte: ${goalSnapshot.name}`,
                 amount: rec.amount,
                 type: 'transferencia',
@@ -518,9 +497,35 @@ export function useSavingsGoals(): UseSavingsGoalsReturn {
                 recurrence: 'unica',
                 paymentMethod: 'debito',
               });
+              createdTxId = createdTx?.id;
             } catch (txErr) {
               console.error('Erro ao registrar transação do aporte recorrente:', txErr);
             }
+
+            // 2. Add GoalDeposit record aligned with syncWithTransactions (no double-counting)
+            const depositId = createdTxId
+              ? `tx_${createdTxId}`
+              : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+            const newDeposit: GoalDeposit = {
+              id: depositId,
+              goalId: rec.goalId,
+              amount: rec.amount,
+              date: dueDate.toISOString(),
+              accountId: rec.accountId,
+              source: 'recurrence',
+            };
+            updatedDeposits = [...updatedDeposits, newDeposit];
+
+            // 3. Update goal's accumulatedAmount in memory
+            updatedGoals = updatedGoals.map((g) =>
+              g.id === rec.goalId
+                ? {
+                    ...g,
+                    accumulatedAmount: g.accumulatedAmount + rec.amount,
+                    updatedAt: dueDate.toISOString(),
+                  }
+                : g
+            );
 
             changed = true;
           }
@@ -603,7 +608,7 @@ export function useSavingsGoals(): UseSavingsGoalsReturn {
                   amount: tx.amount,
                   date: tx.date,
                   accountId: tx.accountId,
-                  source: isTxRecurring ? 'recurrence' : 'manual',
+                  source: existing?.source ?? (isTxRecurring ? 'recurrence' : 'manual'),
                 };
                 if (existing) {
                   const idx = existingDeposits.findIndex((d) => d.id === existing.id);

@@ -35,9 +35,14 @@ export function GoalDepositModal({
 }: GoalDepositModalProps) {
   const { colors } = useTheme();
 
+  const eligibleAccounts = useMemo(
+    () => accounts.filter((a) => a.type !== 'cartao_credito'),
+    [accounts]
+  );
+
   const [amount, setAmount] = useState('');
   const [selectedAccountId, setSelectedAccountId] = useState<string>(
-    accounts.length > 0 ? accounts[0].id : ''
+    () => eligibleAccounts[0]?.id ?? ''
   );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);

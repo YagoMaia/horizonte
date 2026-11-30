@@ -41,7 +41,7 @@ export function GoalRecurrenceModal({
 
   const [amount, setAmount] = useState('');
   const [selectedAccountId, setSelectedAccountId] = useState<string>(
-    accounts.length > 0 ? accounts[0].id : ''
+    () => existingRecurrence?.accountId ?? accounts.find((a) => a.type !== 'cartao_credito')?.id ?? ''
   );
   const [dayOfMonth, setDayOfMonth] = useState(
     existingRecurrence?.dayOfMonth?.toString() ?? new Date().getDate().toString()
