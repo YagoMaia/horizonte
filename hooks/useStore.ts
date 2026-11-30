@@ -1,4 +1,4 @@
-import { createBackup, restoreBackup } from '@/lib/backup';
+import { BACKUP_FIELDS, backupKey, createBackup, restoreBackup } from '@/lib/backup';
 import { emitAppEvent } from '@/lib/appEvents';
 import { clearProjectionNotification } from '@/lib/projectionNotifications';
 // hooks/useStore.ts
@@ -6,6 +6,13 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Transaction, Account, RecurringExpense, BudgetAllocation, RecurringExpenseCategory } from '@/constants/types';
 import { buildTransactionIndexes } from '@/lib/transactionIndexes';
+import {
+  buildCreditCardInstallments,
+  getTransactionBaseId,
+  getTransactionFamily,
+  normalizeLegacyInstallments,
+  stripInstallmentSuffix,
+} from '@/lib/creditInstallments';
 import { 
   cancelAllNotifications,
   clearNotificationRegistry,
@@ -44,6 +51,12 @@ export function useStore() {
   // Record<groupId, categoria> — sobrescreve a classificação automática
   const [recurringOverrides, setRecurringOverrides] = useState<Record<string, RecurringExpenseCategory>>({});
 
+  // Refs sincronizadas evitam stale closures em operações enfileiradas no writeLock
+  const transactionsRef = useRef<Transaction[]>(transactions);
+  const accountsRef = useRef<Account[]>(accounts);
+  transactionsRef.current = transactions;
+  accountsRef.current = accounts;
+
   // Mutex para serializar operações de escrita e evitar race conditions
   const writeLock = useRef<Promise<void>>(Promise.resolve());
 
@@ -59,6 +72,7 @@ export function useStore() {
   const saveTransactions = useCallback(async (data: Transaction[]) => {
     try {
       await AsyncStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(data));
+      transactionsRef.current = data;
       setTransactions(data);
     } catch (e) {
       console.error('Erro ao salvar transações:', e);
@@ -69,6 +83,7 @@ export function useStore() {
   const persistAccounts = useCallback(async (data: Account[]) => {
     try {
       await AsyncStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(data));
+      accountsRef.current = data;
       setAccounts(data);
     } catch (e) {
       console.error('Erro ao salvar contas:', e);
@@ -90,6 +105,8 @@ export function useStore() {
         [STORAGE_KEYS.TRANSACTIONS, JSON.stringify(txData)],
         [STORAGE_KEYS.ACCOUNTS, JSON.stringify(accData)],
       ]);
+      transactionsRef.current = txData;
+      accountsRef.current = accData;
       setTransactions(txData);
       setAccounts(accData);
     } catch (e) {
@@ -159,9 +176,11 @@ export function useStore() {
           AsyncStorage.getItem(STORAGE_KEYS.RECURRING_OVERRIDES),
         ]);
 
-      const loadedTransactions = txRaw ? JSON.parse(txRaw) : [];
+      const loadedTransactions = normalizeLegacyInstallments(txRaw ? JSON.parse(txRaw) : []);
       const loadedAccounts = accRaw ? JSON.parse(accRaw) : [];
 
+      transactionsRef.current = loadedTransactions;
+      accountsRef.current = loadedAccounts;
       setTransactions(loadedTransactions);
       setAccounts(loadedAccounts);
       if (activeAccountsRaw !== null) {
@@ -298,30 +317,30 @@ export function useStore() {
     }
   }), [withWriteLock]);
 
-  const clearAllData = useCallback(async () => {
-    await clearProjectionNotification();
-    await cancelAllNotifications();
-    await clearNotificationRegistry();
-    await AsyncStorage.multiRemove([
-      STORAGE_KEYS.TRANSACTIONS,
-      STORAGE_KEYS.ACCOUNTS,
-      STORAGE_KEYS.ACTIVE_ACCOUNTS,
-      STORAGE_KEYS.MONTHLY_BUDGETS,
-      STORAGE_KEYS.SHOW_PENDING,
-      STORAGE_KEYS.RECURRING_EXPENSES,
-      STORAGE_KEYS.BUDGET_ALLOCATION,
-      STORAGE_KEYS.RECURRING_OVERRIDES,
-    ]);
-    setTransactions([]);
-    setAccounts([]);
-    setActiveAccountIdsState([]);
-    setActiveAccountsConfigured(false);
-    setMonthlyBudgets({});
-    setShowPendingState(true);
-    setRecurringExpenses([]);
-    setBudgetAllocationState(DEFAULT_BUDGET_ALLOCATION);
-    setRecurringOverrides({});
-  }, []);
+  const clearAllData = useCallback(
+    () => withWriteLock(async () => {
+      await clearProjectionNotification();
+      await cancelAllNotifications();
+      await clearNotificationRegistry();
+      const allKeys = Object.keys(BACKUP_FIELDS).map(backupKey);
+      if (allKeys.length > 0) {
+        await AsyncStorage.multiRemove(allKeys);
+      }
+      transactionsRef.current = [];
+      accountsRef.current = [];
+      setTransactions([]);
+      setAccounts([]);
+      setActiveAccountIdsState([]);
+      setActiveAccountsConfigured(false);
+      setMonthlyBudgets({});
+      setShowPendingState(true);
+      setRecurringExpenses([]);
+      setBudgetAllocationState(DEFAULT_BUDGET_ALLOCATION);
+      setRecurringOverrides({});
+      emitAppEvent('restored');
+    }),
+    [withWriteLock],
+  );
 
   // --- CRUD: GASTOS RECORRENTES ---
 
@@ -372,8 +391,10 @@ export function useStore() {
 
   const addTransaction = useCallback(
     (tx: any) => withWriteLock(async () => {
+      const currentTransactions = transactionsRef.current;
+      const currentAccounts = accountsRef.current;
       const newTransactions: Transaction[] = [];
-      let updatedAccounts = accounts;
+      let updatedAccounts = currentAccounts;
 
       const targetAccount = updatedAccounts.find((a) => a.id === tx.accountId);
       const isCreditCard = targetAccount?.type === 'cartao_credito';
@@ -386,59 +407,21 @@ export function useStore() {
 
       if (isCreditCard && (!tx.recurrence || tx.recurrence === 'unica')) {
         const baseDate = new Date(tx.date);
-
         const installmentsCount =
           tx.totalInstallments && tx.totalInstallments > 1
             ? tx.totalInstallments
             : 1;
-        const installmentAmount = tx.amount / installmentsCount;
         const baseId = Date.now().toString();
-
-        const cleanDescription = tx.description.replace(/\s\(\d+\/\d+\)$/, "");
-
-        let baseM = baseDate.getMonth() + 1;
-        let baseY = baseDate.getFullYear();
-        if (baseDate.getDate() >= closingDay) baseM += 1;
-        if (dueDay < closingDay) baseM += 1;
-
-        for (let i = 0; i < installmentsCount; i++) {
-          let currentDate: Date;
-
-          if (i === 0) {
-            currentDate = new Date(baseDate);
-          } else {
-            // Mantém o mesmo dia da compra original, avançando meses
-            // Isso garante que cada parcela caia na fatura correta baseado no closingDay
-            const purchaseDay = baseDate.getDate();
-            let targetInvM = baseM + i;
-            let monthForDate = targetInvM - (dueDay < closingDay ? 1 : 0) - (baseDate.getDate() >= closingDay ? 1 : 0);
-
-            // Calcula o ano e mês corretos considerando overflow
-            let targetYear = baseY + Math.floor((monthForDate - 1) / 12);
-            let targetMonth = ((monthForDate - 1) % 12 + 12) % 12;
-
-            // Garante que o dia não exceda o máximo do mês alvo
-            const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
-            const safeDay = Math.min(purchaseDay, maxDay);
-
-            currentDate = new Date(targetYear, targetMonth, safeDay, 12, 0, 0);
-          }
-
-          const descSuffix = installmentsCount > 1 ? ` (${i + 1}/${installmentsCount})` : '';
-
-          newTransactions.push({
-            ...tx,
-            id: `${baseId}-${i}`,
-            groupId: baseId,
-            groupIndex: i,
-            description: `${cleanDescription}${descSuffix}`,
-            amount: installmentAmount,
-            date: currentDate.toISOString(),
-            paid: false,
-            paymentMethod: finalizedTxMethod,
-            recurrence: 'unica',
-          });
-        }
+        const generated = buildCreditCardInstallments({
+          baseTx: tx,
+          totalAmount: tx.amount,
+          installmentsCount,
+          purchaseDate: baseDate,
+          closingDay,
+          dueDay,
+          baseId,
+        });
+        newTransactions.push(...generated);
       }
       else if (tx.recurrence === 'mensal' || tx.recurrence === 'anual' || tx.recurrence === 'semanal' || tx.recurrence === 'diaria' || tx.recurrence === 'quinto_dia_util') {
         const baseId = Date.now().toString();
@@ -452,9 +435,30 @@ export function useStore() {
           let currentDate = new Date(baseDate);
 
           if (tx.recurrence === 'mensal') {
-            currentDate.setMonth(baseDate.getMonth() + i);
+            const totalMonths = baseDate.getMonth() + i;
+            const targetYear = baseDate.getFullYear() + Math.floor(totalMonths / 12);
+            const targetMonth = ((totalMonths % 12) + 12) % 12;
+            const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+            currentDate = new Date(
+              targetYear,
+              targetMonth,
+              Math.min(baseDate.getDate(), maxDay),
+              baseDate.getHours(),
+              baseDate.getMinutes(),
+              baseDate.getSeconds(),
+            );
           } else if (tx.recurrence === 'anual') {
-            currentDate.setFullYear(baseDate.getFullYear() + i);
+            const targetYear = baseDate.getFullYear() + i;
+            const targetMonth = baseDate.getMonth();
+            const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+            currentDate = new Date(
+              targetYear,
+              targetMonth,
+              Math.min(baseDate.getDate(), maxDay),
+              baseDate.getHours(),
+              baseDate.getMinutes(),
+              baseDate.getSeconds(),
+            );
           } else if (tx.recurrence === 'semanal') {
             currentDate.setDate(baseDate.getDate() + (i * 7));
           } else if (tx.recurrence === 'diaria') {
@@ -493,9 +497,16 @@ export function useStore() {
 
           if (isPaid) {
             updatedAccounts = updatedAccounts.map((acc) => {
-              if (acc.id === tx.accountId) {
+              if (acc.id === tx.accountId && acc.type !== 'cartao_credito') {
                 const delta = tx.type === 'receita' ? tx.amount : -tx.amount;
                 return { ...acc, balance: acc.balance + delta };
+              }
+              if (
+                tx.type === 'transferencia' &&
+                acc.id === tx.targetAccountId &&
+                acc.type !== 'cartao_credito'
+              ) {
+                return { ...acc, balance: acc.balance + tx.amount };
               }
               return acc;
             });
@@ -519,11 +530,15 @@ export function useStore() {
 
         if (finalizedPaid) {
           updatedAccounts = updatedAccounts.map((acc) => {
-            if (acc.id === tx.accountId) {
+            if (acc.id === tx.accountId && acc.type !== 'cartao_credito') {
               const delta = tx.type === 'receita' ? tx.amount : -tx.amount;
               return { ...acc, balance: acc.balance + delta };
             }
-            if (tx.type === 'transferencia' && acc.id === tx.targetAccountId) {
+            if (
+              tx.type === 'transferencia' &&
+              acc.id === tx.targetAccountId &&
+              acc.type !== 'cartao_credito'
+            ) {
               return { ...acc, balance: acc.balance + tx.amount };
             }
             return acc;
@@ -531,8 +546,8 @@ export function useStore() {
         }
       }
 
-      const updated = [...newTransactions, ...transactions];
-      if (updatedAccounts === accounts) {
+      const updated = [...newTransactions, ...currentTransactions];
+      if (updatedAccounts === currentAccounts) {
         await saveTransactions(updated);
       } else {
         await saveTransactionsAndAccounts(updated, updatedAccounts);
@@ -545,19 +560,16 @@ export function useStore() {
 
   const deleteTransaction = useCallback(
     (id: string, mode: 'single' | 'future' | 'all' = 'single') => withWriteLock(async () => {
-      const targetTx = transactions.find((t) => t.id === id);
+      const currentTransactions = transactionsRef.current;
+      const currentAccounts = accountsRef.current;
+      const targetTx = currentTransactions.find((t) => t.id === id);
       if (!targetTx) return;
 
       let idsToDelete = [id];
-      const isPartOfFamily = targetTx.groupId || id.includes('-');
+      const familyTxs = getTransactionFamily(targetTx, currentTransactions);
+      const isPartOfFamily = familyTxs.length > 1;
 
       if (isPartOfFamily && mode !== 'single') {
-        const baseId = targetTx.groupId || id.split('-')[0];
-
-        const familyTxs = transactions.filter(
-          (t) => t.groupId === baseId || t.id.startsWith(`${baseId}-`),
-        );
-
         if (mode === 'all') {
           idsToDelete = familyTxs.map((t) => t.id);
         } else if (mode === 'future') {
@@ -569,16 +581,16 @@ export function useStore() {
         }
       }
 
-      const updated = transactions.filter((t) => !idsToDelete.includes(t.id));
-      let updatedAccounts = [...accounts];
-      const txsToDelete = transactions.filter((t) =>
+      const updated = currentTransactions.filter((t) => !idsToDelete.includes(t.id));
+      let updatedAccounts = [...currentAccounts];
+      const txsToDelete = currentTransactions.filter((t) =>
         idsToDelete.includes(t.id),
       );
 
       txsToDelete.forEach((deletedTx) => {
         if (deletedTx.paid) {
           updatedAccounts = updatedAccounts.map((acc) => {
-            if (acc.id === deletedTx.accountId) {
+            if (acc.id === deletedTx.accountId && acc.type !== 'cartao_credito') {
               const delta =
                 deletedTx.type === 'receita'
                   ? -deletedTx.amount
@@ -587,7 +599,8 @@ export function useStore() {
             }
             if (
               deletedTx.type === 'transferencia' &&
-              acc.id === deletedTx.targetAccountId
+              acc.id === deletedTx.targetAccountId &&
+              acc.type !== 'cartao_credito'
             ) {
               return { ...acc, balance: acc.balance - deletedTx.amount };
             }
@@ -606,12 +619,14 @@ export function useStore() {
       updatedTx: Transaction,
       mode: 'single' | 'future' | 'all' = 'single',
     ) => withWriteLock(async () => {
-      const oldTx = transactions.find((t) => t.id === updatedTx.id);
+      const currentTransactions = transactionsRef.current;
+      const currentAccounts = accountsRef.current;
+      const oldTx = currentTransactions.find((t) => t.id === updatedTx.id);
       if (!oldTx) return;
 
-      let updatedAccounts = [...accounts];
+      let updatedAccounts = [...currentAccounts];
 
-      const targetAccount = accounts.find((a) => a.id === updatedTx.accountId);
+      const targetAccount = currentAccounts.find((a) => a.id === updatedTx.accountId);
       const isCreditCard = targetAccount?.type === 'cartao_credito';
       const closingDay = targetAccount?.closingDay || 25;
       const dueDay = targetAccount?.dueDay || 5;
@@ -619,11 +634,15 @@ export function useStore() {
       const revertBalance = (tx: Transaction) => {
         if (!tx.paid) return;
         updatedAccounts = updatedAccounts.map((acc) => {
-          if (acc.id === tx.accountId) {
+          if (acc.id === tx.accountId && acc.type !== 'cartao_credito') {
             const delta = tx.type === 'receita' ? -tx.amount : tx.amount;
             return { ...acc, balance: acc.balance + delta };
           }
-          if (tx.type === 'transferencia' && acc.id === tx.targetAccountId) {
+          if (
+            tx.type === 'transferencia' &&
+            acc.id === tx.targetAccountId &&
+            acc.type !== 'cartao_credito'
+          ) {
             return { ...acc, balance: acc.balance - tx.amount };
           }
           return acc;
@@ -637,25 +656,74 @@ export function useStore() {
         if (!tx.paid || txDate > today) return;
         
         updatedAccounts = updatedAccounts.map((acc) => {
-          if (acc.id === tx.accountId) {
+          if (acc.id === tx.accountId && acc.type !== 'cartao_credito') {
             const delta = tx.type === 'receita' ? tx.amount : -tx.amount;
             return { ...acc, balance: acc.balance + delta };
           }
-          if (tx.type === 'transferencia' && acc.id === tx.targetAccountId) {
+          if (
+            tx.type === 'transferencia' &&
+            acc.id === tx.targetAccountId &&
+            acc.type !== 'cartao_credito'
+          ) {
             return { ...acc, balance: acc.balance + tx.amount };
           }
           return acc;
         });
       };
 
-      let finalTransactions = [...transactions];
-      const isPartOfFamily = oldTx.groupId || oldTx.id.includes('-');
+      let finalTransactions = [...currentTransactions];
+      const familyTxs = getTransactionFamily(oldTx, currentTransactions);
+      const isPartOfFamily = familyTxs.length > 1;
+      const oldInstallmentsCount =
+        oldTx.totalInstallments ||
+        (isPartOfFamily && oldTx.paymentMethod === 'credito' && oldTx.recurrence === 'unica'
+          ? familyTxs.length
+          : 1);
+      const requestedInstallments =
+        isCreditCard && (!updatedTx.recurrence || updatedTx.recurrence === 'unica')
+          ? Math.max(1, updatedTx.totalInstallments || 1)
+          : 1;
+      // Re-parcelar uma família existente exige mode === 'all'; edições 'single'/'future'
+      // nunca devem destruir ou substituir as demais parcelas da família.
+      const isReinstallment =
+        isCreditCard &&
+        (!updatedTx.recurrence || updatedTx.recurrence === 'unica') &&
+        requestedInstallments !== oldInstallmentsCount &&
+        (!isPartOfFamily || mode === 'all');
 
-      if (isPartOfFamily && mode !== 'single') {
-        const baseId = oldTx.groupId || oldTx.id.split('-')[0];
-        const familyTxs = transactions.filter(
-          (t) => t.groupId === baseId || t.id.startsWith(`${baseId}-`),
-        );
+      if (isReinstallment) {
+        const existingFamily = familyTxs.length > 0 ? familyTxs : [oldTx];
+        const existingIds = new Set(existingFamily.map((t) => t.id));
+        const existingPaidByIndex = new Map<number, boolean>();
+
+        existingFamily.forEach((tx, idx) => {
+          revertBalance(tx);
+          if (oldTx.paymentMethod === 'credito') {
+            existingPaidByIndex.set(tx.groupIndex ?? idx, tx.paid);
+          }
+        });
+
+        const baseId = getTransactionBaseId(oldTx) ?? oldTx.id;
+        const rebuilt = buildCreditCardInstallments({
+          baseTx: {
+            ...updatedTx,
+            description: stripInstallmentSuffix(updatedTx.description),
+          },
+          totalAmount: updatedTx.amount,
+          installmentsCount: requestedInstallments,
+          purchaseDate: new Date(updatedTx.date),
+          closingDay,
+          dueDay,
+          baseId,
+          singleId: oldTx.id,
+          existingPaidByIndex,
+        });
+
+        finalTransactions = [
+          ...rebuilt,
+          ...finalTransactions.filter((t) => !existingIds.has(t.id)),
+        ];
+      } else if (isPartOfFamily && mode !== 'single') {
         const targetTime = new Date(oldTx.date).getTime();
 
         const txsToMutate =
@@ -673,22 +741,25 @@ export function useStore() {
           let newMutantDate = new Date(mutantOld.date);
 
           if (isCreditCard && mutantOld.groupIndex !== undefined) {
-            if (mutantOld.groupIndex === 0) {
+            const editedIndex = oldTx.groupIndex ?? 0;
+            const monthOffset = mutantOld.groupIndex - editedIndex;
+            if (monthOffset === 0) {
               newMutantDate = new Date(newDateBase);
             } else {
-              let baseM = newDateBase.getMonth() + 1;
-              let baseY = newDateBase.getFullYear();
-              if (newDateBase.getDate() >= closingDay) baseM += 1;
-              if (dueDay < closingDay) baseM += 1;
-
-              let targetInvM = baseM + mutantOld.groupIndex;
-              let monthForDay1 = targetInvM - (dueDay < closingDay ? 1 : 0);
-              newMutantDate = new Date(baseY, monthForDay1 - 1, 1, 12, 0, 0);
+              const totalMonths = newDateBase.getMonth() + monthOffset;
+              const targetYear = newDateBase.getFullYear() + Math.floor(totalMonths / 12);
+              const targetMonth = ((totalMonths % 12) + 12) % 12;
+              const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+              const safeDay = Math.min(newDateBase.getDate(), maxDay);
+              newMutantDate = new Date(targetYear, targetMonth, safeDay, 12, 0, 0);
             }
-          } else {
-            if (oldDate.getDate() !== newDateBase.getDate()) {
-              newMutantDate.setDate(newDateBase.getDate());
-            }
+          } else if (oldDate.getDate() !== newDateBase.getDate()) {
+            const maxDay = new Date(
+              newMutantDate.getFullYear(),
+              newMutantDate.getMonth() + 1,
+              0,
+            ).getDate();
+            newMutantDate.setDate(Math.min(newDateBase.getDate(), maxDay));
           }
 
           const oldSuffixMatch = mutantOld.description.match(/\s\(\d+\/\d+\)$/);
@@ -699,7 +770,13 @@ export function useStore() {
             amount: updatedTx.amount,
             description: `${cleanDescription}${oldSuffix}`,
             accountId: updatedTx.accountId,
+            targetAccountId: updatedTx.targetAccountId,
             type: updatedTx.type,
+            paymentMethod: isCreditCard ? 'credito' : updatedTx.paymentMethod || 'debito',
+            notes: updatedTx.notes,
+            tripId: updatedTx.tripId,
+            reminderEnabled: updatedTx.reminderEnabled,
+            paid: mutantOld.id === oldTx.id ? updatedTx.paid : mutantOld.paid,
             date: newMutantDate.toISOString(),
           };
 
@@ -711,9 +788,13 @@ export function useStore() {
         });
       } else {
         revertBalance(oldTx);
-        applyBalance(updatedTx);
+        const todayEnd = new Date();
+        todayEnd.setHours(23, 59, 59, 999);
+        const isFutureTx = new Date(updatedTx.date) > todayEnd;
+        const normalizedPaid = isCreditCard ? updatedTx.paid : updatedTx.paid && !isFutureTx;
+        const detachedTx = { ...updatedTx, paid: normalizedPaid, groupId: undefined };
+        applyBalance(detachedTx);
 
-        const detachedTx = { ...updatedTx, groupId: undefined };
         finalTransactions = finalTransactions.map((t) =>
           t.id === updatedTx.id ? detachedTx : t,
         );
@@ -795,10 +876,12 @@ export function useStore() {
       targetMonth: number,
       targetYear: number,
     ) => withWriteLock(async () => {
-      const cardAccount = accounts.find((a) => a.id === creditCardId);
+      const currentTransactions = transactionsRef.current;
+      const currentAccounts = accountsRef.current;
+      const cardAccount = currentAccounts.find((a) => a.id === creditCardId);
       if (!cardAccount || cardAccount.type !== 'cartao_credito') return;
 
-      const invoiceTxs = transactions.filter((tx) => {
+      const invoiceTxs = currentTransactions.filter((tx) => {
         if (
           tx.accountId !== creditCardId ||
           tx.paymentMethod !== 'credito' ||
@@ -832,7 +915,7 @@ export function useStore() {
       );
 
       const invoiceTxIds = invoiceTxs.map((t) => t.id);
-      const updatedTransactions = transactions.map((tx) => {
+      const updatedTransactions = currentTransactions.map((tx) => {
         if (invoiceTxIds.includes(tx.id)) {
           return { ...tx, paid: true };
         }
@@ -853,7 +936,7 @@ export function useStore() {
 
       const finalTransactions = [paymentTx, ...updatedTransactions];
 
-      const updatedAccounts = accounts.map((acc) => {
+      const updatedAccounts = currentAccounts.map((acc) => {
         if (acc.id === sourceAccountId) {
           return { ...acc, balance: acc.balance - invoiceTotal };
         }
@@ -873,7 +956,9 @@ export function useStore() {
       targetMonth: number,
       targetYear: number,
     ) => withWriteLock(async () => {
-      const cardAccount = accounts.find((a) => a.id === creditCardId);
+      const currentTransactions = transactionsRef.current;
+      const currentAccounts = accountsRef.current;
+      const cardAccount = currentAccounts.find((a) => a.id === creditCardId);
       if (!cardAccount) return;
 
       const baseId = Date.now().toString();
@@ -908,9 +993,9 @@ export function useStore() {
         recurrence: 'unica',
       };
 
-      const finalTransactions = [paymentTx, creditTx, ...transactions];
+      const finalTransactions = [paymentTx, creditTx, ...currentTransactions];
 
-      const updatedAccounts = accounts.map((acc) => {
+      const updatedAccounts = currentAccounts.map((acc) => {
         if (acc.id === sourceAccountId) {
           return { ...acc, balance: acc.balance - amount };
         }
@@ -924,38 +1009,39 @@ export function useStore() {
 
   const deleteMultipleTransactions = useCallback(
     (txIds: string[]) => withWriteLock(async () => {
+      const currentTransactions = transactionsRef.current;
+      const currentAccounts = accountsRef.current;
       let idsToRemove = new Set<string>();
 
       txIds.forEach((id) => {
-        const targetTx = transactions.find((t) => t.id === id);
+        const targetTx = currentTransactions.find((t) => t.id === id);
         if (!targetTx) return;
 
         idsToRemove.add(id);
-        const isPartOfFamily = targetTx.groupId || id.includes('-');
-
-        if (isPartOfFamily) {
-          const baseId = targetTx.groupId || id.split('-')[0];
-          const familyTxs = transactions.filter(
-            (t) => t.groupId === baseId || t.id.startsWith(`${baseId}-`)
-          );
+        const familyTxs = getTransactionFamily(targetTx, currentTransactions);
+        if (familyTxs.length > 1) {
           familyTxs.forEach((t) => idsToRemove.add(t.id));
         }
       });
 
       const finalIdsToRemove = Array.from(idsToRemove);
 
-      const updated = transactions.filter((t) => !finalIdsToRemove.includes(t.id));
-      let updatedAccounts = [...accounts];
-      const txsToDelete = transactions.filter((t) => finalIdsToRemove.includes(t.id));
+      const updated = currentTransactions.filter((t) => !finalIdsToRemove.includes(t.id));
+      let updatedAccounts = [...currentAccounts];
+      const txsToDelete = currentTransactions.filter((t) => finalIdsToRemove.includes(t.id));
 
       txsToDelete.forEach((deletedTx) => {
         if (deletedTx.paid) {
           updatedAccounts = updatedAccounts.map((acc) => {
-            if (acc.id === deletedTx.accountId) {
+            if (acc.id === deletedTx.accountId && acc.type !== 'cartao_credito') {
               const delta = deletedTx.type === 'receita' ? -deletedTx.amount : deletedTx.amount;
               return { ...acc, balance: acc.balance + delta };
             }
-            if (deletedTx.type === 'transferencia' && acc.id === deletedTx.targetAccountId) {
+            if (
+              deletedTx.type === 'transferencia' &&
+              acc.id === deletedTx.targetAccountId &&
+              acc.type !== 'cartao_credito'
+            ) {
               return { ...acc, balance: acc.balance - deletedTx.amount };
             }
             return acc;
@@ -1008,7 +1094,7 @@ export function useStore() {
       );
 
       await saveTransactionsAndAccounts(
-        [adjustmentTransaction, ...transactions],
+        [adjustmentTransaction, ...transactionsRef.current],
         finalAccounts,
       );
     }),

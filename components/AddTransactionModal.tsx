@@ -11,6 +11,7 @@ import {
   Platform,
   Switch,
   TextInput,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +24,7 @@ import {
   SavingsGoal,
 } from '@/constants/types';
 import { RecurrenceActionModal } from './RecurrenceActionModal';
+import { inferInstallmentsFromDescription } from '@/lib/creditInstallments';
 
 const WEEK_DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MONTHS = [
@@ -63,7 +65,15 @@ const RECURRENCE_OPTIONS: { value: RecurrenceType; label: string }[] = [
   { value: 'anual', label: 'Anual' },
 ];
 
-export const AddTransactionModal = React.memo(function AddTransactionModal({
+export const AddTransactionModal = React.memo(function AddTransactionModal(
+  props: AddTransactionModalProps,
+) {
+  // Early bail em wrapper separado para não violar as Rules of Hooks
+  if (!props.visible) return null;
+  return <AddTransactionModalContent {...props} />;
+});
+
+function AddTransactionModalContent({
   visible,
   onClose,
   onAdd,
@@ -76,8 +86,6 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
   initialType,
   initialTripId,
 }: AddTransactionModalProps) {
-  // Early bail: quando o modal está fechado, não executa nenhuma lógica pesada
-  if (!visible) return null;
 
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -119,6 +127,27 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
   const [pendingTxData, setPendingTxData] = useState<any>(null);
 
   const [installments, setInstallments] = useState(1);
+  const originalInstallments =
+    transactionToEdit?.totalInstallments ||
+    inferInstallmentsFromDescription(transactionToEdit?.description || '') ||
+    1;
+
+  const handleSelectInstallments = (nextInstallments: number) => {
+    if (isEditing && transactionToEdit && originalInstallments > 1) {
+      const wasOriginal = installments === originalInstallments;
+      const isOriginal = nextInstallments === originalInstallments;
+      const currentNumeric =
+        parseFloat(amount.replace(/\./g, '').replace(',', '.')) || 0;
+      if (wasOriginal && !isOriginal) {
+        const estimatedTotal = currentNumeric * originalInstallments;
+        setAmount(formatCurrencyMask(String(Math.round(estimatedTotal * 100))));
+      } else if (!wasOriginal && isOriginal) {
+        const estimatedInstallment = currentNumeric / originalInstallments;
+        setAmount(formatCurrencyMask(String(Math.round(estimatedInstallment * 100))));
+      }
+    }
+    setInstallments(nextInstallments);
+  };
 
   const [date, setDate] = useState(getFormattedDate(0));
   const [recurrenceStart, setRecurrenceStart] = useState(getFormattedDate(0));
@@ -186,7 +215,11 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
         setRecurrence(transactionToEdit.recurrence);
         setPaid(transactionToEdit.paid);
         setReminderEnabled(transactionToEdit.reminderEnabled || false);
-        setInstallments(transactionToEdit.totalInstallments || 1);
+        setInstallments(
+          transactionToEdit.totalInstallments ||
+            inferInstallmentsFromDescription(transactionToEdit.description || '') ||
+            1,
+        );
         setTargetAccountId(transactionToEdit.targetAccountId || '');
         setTripId(transactionToEdit.tripId || '');
         const d = new Date(transactionToEdit.date);
@@ -400,7 +433,7 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
   const handleSubmit = () => {
     if (!hasAccounts || !amount || !accountId) return;
     if (type === 'transferencia' && !targetAccountId) {
-      alert('Selecione uma conta de destino para a transferência.');
+      Alert.alert('Atenção', 'Selecione uma conta de destino para a transferência.');
       return;
     }
 
@@ -426,7 +459,7 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
       const endD = new Date(parseToISO(recurrenceEnd));
 
       if (endD < startD) {
-        alert('A data de fim não pode ser antes da data de início.');
+        Alert.alert('Atenção', 'A data de fim não pode ser antes da data de início.');
         return;
       }
 
@@ -471,10 +504,20 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
     };
 
     if (isEditing && onUpdate) {
-      const isFamily =
-        transactionToEdit.groupId || transactionToEdit.id.includes('-');
+      const isReinstallment =
+        isCreditCardSelected &&
+        finalRecurrence === 'unica' &&
+        installments !== originalInstallments;
 
-      if (isFamily) {
+      const isFamily =
+        originalInstallments > 1 ||
+        (transactionToEdit.recurrence !== 'unica' &&
+          Boolean(transactionToEdit.groupId || transactionToEdit.id.includes('-')));
+
+      if (isReinstallment) {
+        onUpdate({ ...txData, id: transactionToEdit.id }, 'all');
+        onClose();
+      } else if (isFamily) {
         setPendingTxData({ ...txData, id: transactionToEdit.id });
         setRecurrenceActionVisible(true);
       } else {
@@ -757,7 +800,9 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
 
             <View style={styles.field}>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>
-                Valor
+                {isEditing && isCreditCardSelected && recurrence === 'unica' && installments !== originalInstallments
+                  ? 'Valor Total da Compra'
+                  : 'Valor'}
               </Text>
               <TextInput
                 style={[
@@ -840,7 +885,7 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
               </View>
             )}
 
-            {isCreditCardSelected && !isEditing && recurrence === 'unica' && (
+            {isCreditCardSelected && recurrence === 'unica' && (
               <View style={styles.field}>
                 <Text style={[styles.label, { color: colors.mutedForeground }]}>
                   Parcelamento
@@ -861,7 +906,7 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
                           borderColor: colors.primary,
                         },
                       ]}
-                      onPress={() => setInstallments(n)}
+                      onPress={() => handleSelectInstallments(n)}
                     >
                       <Text
                         style={{
@@ -875,7 +920,7 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
-                {installments > 1 && amount && (
+                {installments > 1 && amount && (!isEditing || installments !== originalInstallments) && (
                   <Text
                     style={{
                       fontSize: 11,
@@ -883,10 +928,24 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
                       marginTop: 4,
                     }}
                   >
-                    Serão lançadas {installments} parcelas de R${' '}
+                    {isEditing && installments !== originalInstallments
+                      ? `Ao salvar, o valor total informado será dividido em ${installments} parcelas de R$ `
+                      : `Serão lançadas ${installments} parcelas de R$ `}
                     {(parseFloat(amount.replace(/\./g, '').replace(',', '.')) / installments)
                       .toFixed(2)
                       .replace('.', ',')}
+                  </Text>
+                )}
+                {isEditing && installments === 1 && originalInstallments > 1 && amount && (
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: colors.mutedForeground,
+                      marginTop: 4,
+                    }}
+                  >
+                    Ao salvar, todas as parcelas serão unificadas em 1 lançamento à vista de R${' '}
+                    {amount}.
                   </Text>
                 )}
               </View>
@@ -1098,7 +1157,7 @@ export const AddTransactionModal = React.memo(function AddTransactionModal({
       </KeyboardAvoidingView>
     </Modal>
   );
-});
+}
 
 const styles = StyleSheet.create({
   header: {

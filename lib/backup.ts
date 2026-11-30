@@ -71,12 +71,14 @@ export async function restoreBackup(input: unknown) {
     else writes.push([backupKey(field), ['viewMode', 'themeMode', 'primaryColor'].includes(field) ? data[field] : JSON.stringify(data[field])]);
   }
   try {
-    await AsyncStorage.multiSet(writes);
-    await AsyncStorage.multiRemove(removals);
+    if (writes.length > 0) await AsyncStorage.multiSet(writes);
+    if (removals.length > 0) await AsyncStorage.multiRemove(removals);
   } catch (error) {
     // Restore the previous snapshot on a recoverable storage failure.
-    await AsyncStorage.multiSet(previous.filter((entry): entry is [string, string] => entry[1] !== null));
-    await AsyncStorage.multiRemove(previous.filter(([, value]) => value === null).map(([key]) => key));
+    const prevWrites = previous.filter((entry): entry is [string, string] => entry[1] !== null);
+    const prevRemovals = previous.filter(([, value]) => value === null).map(([key]) => key);
+    if (prevWrites.length > 0) await AsyncStorage.multiSet(prevWrites);
+    if (prevRemovals.length > 0) await AsyncStorage.multiRemove(prevRemovals);
     throw error;
   }
 }
