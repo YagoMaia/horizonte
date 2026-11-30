@@ -29,3 +29,57 @@ jest.mock('expo-notifications', () => ({
   cancelAllScheduledNotificationsAsync: jest.fn(async () => undefined),
 }))
 jest.mock('expo-device', () => ({ isDevice: false }))
+jest.mock('expo-haptics', () => ({
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+  selectionAsync: jest.fn(async () => undefined),
+  impactAsync: jest.fn(async () => undefined),
+  notificationAsync: jest.fn(async () => undefined),
+}))
+jest.mock('react-native-reanimated', () => {
+  const React = require('react')
+  const { View, Text } = require('react-native')
+  const createEntering = () => ({
+    duration: () => createEntering(),
+    easing: () => createEntering(),
+    springify: () => createEntering(),
+    delay: () => createEntering(),
+  })
+  const AnimatedView = React.forwardRef((props: any, ref: any) =>
+    React.createElement(View, { ...props, ref })
+  )
+  const AnimatedText = React.forwardRef((props: any, ref: any) =>
+    React.createElement(Text, { ...props, ref })
+  )
+  const Easing = {
+    linear: (t: number) => t,
+    ease: (t: number) => t,
+    cubic: (t: number) => t,
+    out: (fn: (t: number) => number) => fn,
+    in: (fn: (t: number) => number) => fn,
+    inOut: (fn: (t: number) => number) => fn,
+  }
+  return {
+    __esModule: true,
+    default: {
+      View: AnimatedView,
+      Text: AnimatedText,
+      createAnimatedComponent: (Comp: any) => Comp,
+    },
+    useSharedValue: (initial: any) => {
+      const ref = React.useRef({ value: initial })
+      return ref.current
+    },
+    useAnimatedStyle: (updater: () => any) => updater(),
+    withTiming: (toValue: any) => toValue,
+    withSpring: (toValue: any) => toValue,
+    useReducedMotion: jest.fn(() => false),
+    Easing,
+    FadeIn: createEntering(),
+    FadeOut: createEntering(),
+    FadeInUp: createEntering(),
+    FadeOutUp: createEntering(),
+    FadeInDown: createEntering(),
+    FadeOutDown: createEntering(),
+  }
+})

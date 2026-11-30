@@ -4,7 +4,6 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +16,7 @@ import { GoalFormModal } from '../GoalFormModal';
 import { ScreenState } from '../ui/ScreenState';
 import { AppButton } from '../ui/AppButton';
 import { FeedbackBanner } from '../ui/FeedbackBanner';
+import { AnimatedPressable, AnimatedProgressBar } from '../ui/Motion';
 
 interface GoalsScreenProps {
   onGoalPress: (goal: SavingsGoal) => void;
@@ -126,11 +126,12 @@ export function GoalsScreen({ onGoalPress, goals, loading, error, createGoal, re
             const isInHorizonte = activeGoalIds.includes(goal.id);
 
             return (
-              <TouchableOpacity
+              <AnimatedPressable
                 key={goal.id}
                 style={[styles.goalCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => onGoalPress(goal)}
-                activeOpacity={0.7}
+                scaleTo={0.98}
+                haptic="selection"
               >
                 {/* Goal header: icon + name + badges */}
                 <View style={styles.goalHeader}>
@@ -169,17 +170,13 @@ export function GoalsScreen({ onGoalPress, goals, loading, error, createGoal, re
                 </View>
 
                 {/* Progress bar */}
-                <View style={[styles.progressBarBg, { backgroundColor: colors.border }]}>
-                  <View
-                    style={[
-                      styles.progressBarFill,
-                      {
-                        backgroundColor: goal.color,
-                        width: `${progress}%`,
-                      },
-                    ]}
-                  />
-                </View>
+                <AnimatedProgressBar
+                  progress={progress}
+                  color={goal.color}
+                  trackColor={colors.border}
+                  height={8}
+                  borderRadius={4}
+                />
 
                 {/* Progress percentage + deadline */}
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
@@ -207,7 +204,7 @@ export function GoalsScreen({ onGoalPress, goals, loading, error, createGoal, re
                     );
                   })()}
                 </View>
-              </TouchableOpacity>
+              </AnimatedPressable>
             );
           })}
         </View>

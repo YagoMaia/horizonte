@@ -1,9 +1,11 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { Modal, View, Text, Pressable, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native'
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '@/hooks/useTheme'
 import { Layout } from '@/constants/theme'
+import { MOTION_DURATION } from './Motion'
 
 interface AppModalProps {
   visible: boolean
@@ -15,13 +17,40 @@ interface AppModalProps {
 export function AppModal({ visible, title, onClose, children, busy = false }: AppModalProps) {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
+  const reducedMotion = useReducedMotion()
+  const progress = useSharedValue(visible ? 1 : 0)
+
+  useEffect(() => {
+    if (!visible) {
+      progress.value = 0
+      return
+    }
+    if (reducedMotion) {
+      progress.value = 1
+      return
+    }
+    progress.value = 0
+    progress.value = withTiming(1, {
+      duration: MOTION_DURATION.normal,
+      easing: Easing.out(Easing.cubic),
+    })
+  }, [visible, reducedMotion, progress])
+
+  const panelAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [
+      { translateY: (1 - progress.value) * 12 },
+      { scale: 0.96 + progress.value * 0.04 },
+    ],
+  }))
+
   const close = () => { if (!busy) onClose() }
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
       <KeyboardAvoidingView style={[styles.overlay, { paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 16) }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} disabled={busy} accessible={false} />
-        <View accessibilityViewIsModal style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Animated.View accessibilityViewIsModal style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }, panelAnimatedStyle]}>
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</Text>
             <Pressable onPress={close} disabled={busy} accessibilityRole="button" accessibilityLabel="Fechar"
@@ -31,7 +60,7 @@ export function AppModal({ visible, title, onClose, children, busy = false }: Ap
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
             contentContainerStyle={styles.body} style={styles.scroll}>{children}</ScrollView>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   )

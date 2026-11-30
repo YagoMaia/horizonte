@@ -1,8 +1,9 @@
 import React from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, ViewStyle, StyleProp } from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, ViewStyle, StyleProp } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@/hooks/useTheme'
 import { Layout } from '@/constants/theme'
+import { AnimatedPressable } from './Motion'
 
 export interface AppButtonProps {
   label: string
@@ -25,14 +26,16 @@ export function AppButton({ label, onPress, variant = 'primary', icon, loading =
     danger: [colors.destructive, colors.destructiveForeground],
     ghost: ['transparent', colors.primaryText],
   }[variant]
+  const haptic = variant === 'danger' ? 'warning' : variant === 'primary' ? 'light' : 'none'
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}
+    <AnimatedPressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: blocked, busy: loading }} disabled={blocked} onPress={onPress}
-      style={({ pressed }) => [styles.button, { backgroundColor: palette[0], opacity: blocked ? 0.6 : pressed ? 0.8 : 1 }, style]}>
+      haptic={haptic}
+      style={({ pressed }) => [styles.button, { backgroundColor: palette[0], opacity: blocked ? 0.6 : pressed ? 0.85 : 1 }, style]}>
       {loading ? <ActivityIndicator color={palette[1]} accessible={false} /> :
         icon ? <Ionicons name={icon} size={20} color={palette[1]} accessible={false} /> : null}
       <Text style={[styles.label, { color: palette[1] }]}>{loading ? 'Aguarde…' : label}</Text>
-    </Pressable>
+    </AnimatedPressable>
   )
 }
 const styles = StyleSheet.create({
