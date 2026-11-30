@@ -1067,7 +1067,10 @@ export function useStore() {
         description?: string;
       },
     ) => withWriteLock(async () => {
-      if (!adjustment || adjustment.amount <= 0) {
+      const targetAccount = adjustment
+        ? data.find((account) => account.id === adjustment.accountId)
+        : undefined;
+      if (!adjustment || adjustment.amount <= 0 || targetAccount?.type === 'cartao_credito') {
         await persistAccounts(data);
         return;
       }

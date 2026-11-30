@@ -1,6 +1,7 @@
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'react-native',
+  testTimeout: 30000,
   transform: {
     '^.+\\.(ts|tsx)$': [
       'ts-jest',

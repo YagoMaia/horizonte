@@ -240,4 +240,25 @@ describe('updateTransaction with credit card installments', () => {
     expect(storedTxs[0].paid).toBe(false)
     expect(storedAccounts[0].balance).toBe(1000)
   })
+
+  it('ignores balance adjustments on credit card accounts in saveAccountChange', async () => {
+    await AsyncStorage.setItem('@horizonte:transactions', JSON.stringify([]))
+    await AsyncStorage.setItem('@horizonte:accounts', JSON.stringify([CARD]))
+
+    const { captured, Probe } = useStoreProbe()
+    render(<StoreProvider><Probe /></StoreProvider>)
+    await waitFor(() => expect(captured.store).not.toBeNull())
+
+    await captured.store!.saveAccountChange([CARD], {
+      accountId: CARD.id,
+      amount: 500,
+      type: 'despesa',
+      description: 'Ajuste de Saldo',
+    })
+
+    const storedAccounts = JSON.parse((await AsyncStorage.getItem('@horizonte:accounts'))!)
+    const storedTxs = JSON.parse((await AsyncStorage.getItem('@horizonte:transactions'))!)
+    expect(storedAccounts[0].balance).toBe(0)
+    expect(storedTxs).toHaveLength(0)
+  })
 })
