@@ -35,10 +35,11 @@ constants/types.ts + lib/ (tipos, cálculos e utilitários puros)
 | Alterar projeção financeira e cenários | `components/screens/HorizonteScreen.tsx`, `lib/horizonProjection.ts`, `lib/planning.ts`, `components/HorizonPlanning.tsx` |
 | Alterar backup e restauração | `lib/backup.ts`, `components/screens/MenuScreen.tsx`, `hooks/useStore.ts` |
 | Alterar alertas da projeção | `hooks/useHorizonAlerts.ts`, `hooks/usePlanningSettings.ts`, `lib/projectionNotifications.ts` |
-| Alterar faturas/cartões | `components/screens/CartaoScreen.tsx`, `hooks/useStore.ts`, `constants/types.ts` |
+| Alterar faturas/cartões | `components/screens/CartaoScreen.tsx`, `lib/creditInstallments.ts`, `hooks/useStore.ts`, `constants/types.ts` |
 | Alterar relatórios | `components/screens/ReportsScreen.tsx`, `components/screens/reports/`, `hooks/useReportsData.ts` |
 | Alterar orçamento | `components/screens/OrcamentoScreen.tsx`, `components/screens/orcamento/` |
-| Alterar tema ou aparência global | `context/ThemeContext.tsx`, `constants/theme.ts`, `hooks/useTheme.ts` |
+| Alterar tema, animações e haptics | `context/ThemeContext.tsx`, `constants/theme.ts`, `hooks/useTheme.ts`, `components/ui/Motion.tsx`, `lib/haptics.ts` |
+| Alterar eventos internos do app | `lib/appEvents.ts` |
 | Alterar busca ou exportação | `hooks/useTransactionSearch.ts`, `lib/searchUtils.ts`, `lib/exportUtils.ts` |
 | Trabalhar com viagens (em desenvolvimento) | `hooks/useTrips.ts`, `components/screens/ViagensScreen.tsx`, `components/screens/TripDetailScreen.tsx`, `components/TripFormModal.tsx` |
 

@@ -46,6 +46,7 @@ horizonte-rn/
 │   ├── GoalDepositModal.tsx    # Modal de aporte manual em meta
 │   ├── GoalWithdrawModal.tsx   # Modal de resgate de meta
 │   ├── GoalRecurrenceModal.tsx # Modal de agendamento de aporte mensal recorrente
+│   ├── ui/                     # Primitivos reutilizáveis (AppButton, AppModal, FeedbackBanner, FormField, Motion, ScreenState, SurfaceCard)
 │   └── screens/                # Telas principais da aplicação
 │       ├── SaldosScreen.tsx    # Extrato, saldo consolidado, conciliação e exportação
 │       ├── HorizonteScreen.tsx # Motor de projeção diária (30 dias) e controle de meta diária
@@ -79,6 +80,12 @@ horizonte-rn/
     ├── exportUtils.ts          # Exportação de dados para CSV / JSON e compartilhamento
     ├── notifications.ts        # Utilitários para notificações locais (Expo Notifications)
     ├── navigationHistory.ts    # Pilha de abas e decisão do botão voltar (Android)
+    ├── creditInstallments.ts   # Parcelamento no crédito, normalização de séries legadas e famílias
+    ├── horizonProjection.ts    # Motor puro de projeção diária multi-mês
+    ├── planning.ts             # Reserva mínima, análise de plano e simulação de cenários
+    ├── backup.ts               # Exportação/restauração validada v2.0 (retrocompatível v1.0/1.1)
+    ├── appEvents.ts            # Barramento leve de eventos internos (restored, planning)
+    ├── haptics.ts              # Wrappers semânticos de feedback tátil (expo-haptics)
     └── searchUtils.ts          # Normalização e busca de termos
 ```
 
