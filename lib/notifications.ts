@@ -192,7 +192,7 @@ export function reconcileNotifications(
     }
 
     if (shouldResetLegacySchedules) {
-      await cancelAllNotifications();
+      await Notifications.cancelAllScheduledNotificationsAsync();
       registry = {};
     }
 
