@@ -43,7 +43,22 @@ export function buildTransactionIndexes(transactions: Transaction[]): Transactio
     }
     append(days, day, transaction)
 
-    if (transaction.paid && transaction.type !== 'transferencia') {
+    const isInvoiceSettlement =
+      transaction.type === 'despesa' &&
+      (transaction.description.startsWith('Pagamento Fatura -') ||
+        transaction.description.startsWith('Antecipação -') ||
+        transaction.description.startsWith('Antecipação Fatura -'))
+    const isPrepaymentCredit =
+      transaction.type === 'receita' &&
+      transaction.paymentMethod === 'credito' &&
+      transaction.description === 'Pagamento Antecipado'
+
+    if (
+      transaction.paid &&
+      transaction.type !== 'transferencia' &&
+      !isInvoiceSettlement &&
+      !isPrepaymentCredit
+    ) {
       reportingTransactions.push(transaction)
       append(reportingByMonth, month, transaction)
     }

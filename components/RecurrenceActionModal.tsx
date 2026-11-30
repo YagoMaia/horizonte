@@ -16,9 +16,10 @@ export const RecurrenceActionModal = React.memo(function RecurrenceActionModal({
 
   if (!visible) return null;
   
-  const title = actionType === 'delete' ? 'Apagar Lançamento' : 'Editar Lançamento';
-  const subtitle = 'Esta transação faz parte de uma recorrência. Como deseja prosseguir?';
-  const colorBase = actionType === 'delete' ? colors.destructive : colors.primary;
+  const isDelete = actionType === 'delete';
+  const title = isDelete ? 'Excluir lançamento' : 'Editar lançamento';
+  const subtitle = 'Esta transação faz parte de uma série (parcelamento ou recorrência). Como deseja prosseguir?';
+  const colorBase = isDelete ? colors.destructive : colors.primary;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -38,7 +39,7 @@ export const RecurrenceActionModal = React.memo(function RecurrenceActionModal({
               <Ionicons name="document-outline" size={20} color={colors.foreground} />
               <View style={styles.optionTextWrap}>
                 <Text style={[styles.optionTitle, { color: colors.foreground }]}>Somente este</Text>
-                <Text style={[styles.optionDesc, { color: colors.mutedForeground }]}>Altera apenas o mês selecionado.</Text>
+                <Text style={[styles.optionDesc, { color: colors.mutedForeground }]}>{isDelete ? 'Remove apenas o lançamento selecionado.' : 'Altera apenas o lançamento selecionado.'}</Text>
               </View>
             </TouchableOpacity>
 
@@ -46,15 +47,15 @@ export const RecurrenceActionModal = React.memo(function RecurrenceActionModal({
               <Ionicons name="documents-outline" size={20} color={colors.foreground} />
               <View style={styles.optionTextWrap}>
                 <Text style={[styles.optionTitle, { color: colors.foreground }]}>Este e os seguintes</Text>
-                <Text style={[styles.optionDesc, { color: colors.mutedForeground }]}>Altera este e todos os meses futuros.</Text>
+                <Text style={[styles.optionDesc, { color: colors.mutedForeground }]}>{isDelete ? 'Remove este e todos os meses futuros.' : 'Altera este e todos os meses futuros.'}</Text>
               </View>
             </TouchableOpacity>
 
             <TouchableOpacity style={[styles.optionBtn, { borderColor: colors.border }]} onPress={() => onSelect('all')}>
               <Ionicons name="copy-outline" size={20} color={colorBase} />
               <View style={styles.optionTextWrap}>
-                <Text style={[styles.optionTitle, { color: colorBase }]}>Todas as recorrências</Text>
-                <Text style={[styles.optionDesc, { color: colors.mutedForeground }]}>Altera todo o histórico passado e futuro.</Text>
+                <Text style={[styles.optionTitle, { color: colorBase }]}>Todas as ocorrências</Text>
+                <Text style={[styles.optionDesc, { color: colors.mutedForeground }]}>{isDelete ? 'Remove todo o histórico passado e futuro.' : 'Altera todo o histórico passado e futuro.'}</Text>
               </View>
             </TouchableOpacity>
           </View>

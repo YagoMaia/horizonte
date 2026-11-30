@@ -12,6 +12,9 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@/hooks/useTheme'
+import { ConfirmDeleteModal } from '../ConfirmDeleteModal'
+
+const APP_VERSION: string = require('../../app.json').expo.version
 import { formatCurrency } from '@/lib/utils'
 import { useStoreContext } from '@/context/StoreContext'
 import * as FileSystem from 'expo-file-system'
@@ -72,6 +75,8 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
   const { accounts, transactions, totalBalance, clearAllData, restoreFromBackup, exportBackup } = useStoreContext()
 
   const [themeModalVisible, setThemeModalVisible] = useState(false)
+  const [showClearAllConfirm, setShowClearAllConfirm] = useState(false)
+  const [pendingRestore, setPendingRestore] = useState<{ raw: unknown; txCount: number } | null>(null)
   const [colorModalVisible, setColorModalVisible] = useState(false)
 
   const themeModeLabel = {
@@ -105,7 +110,7 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
         const year = dateObj.getFullYear()
         const formattedDate = `${day}/${month}/${year}`
 
-        const type = tx.type === 'receita' ? 'Receita' : 'Despesa'
+        const type = tx.type === 'receita' ? 'Receita' : tx.type === 'transferencia' ? 'Transferência' : 'Despesa'
         const amount = tx.amount.toFixed(2).replace('.', ',')
         const account = accounts.find((a) => a.id === tx.accountId)?.name || 'N/A'
         const status = tx.paid ? 'Pago' : 'Pendente'
@@ -229,34 +234,11 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
       try { extractedData = validateBackup(parsedData); }
       catch (error) { Alert.alert('Backup inválido', (error as Error).message); return; }
 
-      const performRestore = async () => {
-        try {
-          await restoreFromBackup(parsedData);
-          Alert.alert('Sucesso!', 'Backup restaurado. Seus dados já foram recarregados.');
-        } catch (err) {
-          Alert.alert('Erro', 'Falha ao gravar os dados restaurados no dispositivo.');
-        }
-      };
-
-      // 4. Confirmação crítica de substituição
-      if (Platform.OS === 'web') {
-        if (window.confirm(`Isso irá apagar todos os dados atuais e restaurar o backup com ${extractedData.transactions.length} lançamentos. Tem certeza?`)) {
-          await performRestore();
-        }
-      } else {
-        Alert.alert(
-          'Restaurar Dados',
-          `Isso irá apagar todos os dados atuais e restaurar o backup com ${extractedData.transactions.length} lançamentos. Tem certeza?`,
-          [
-            { text: 'Cancelar', style: 'cancel' },
-            {
-              text: 'Sim, Restaurar',
-              style: 'destructive',
-              onPress: performRestore
-            }
-          ]
-        );
-      }
+      // 4. Confirmação crítica de substituição via modal padronizado
+      setPendingRestore({
+        raw: parsedData,
+        txCount: extractedData.transactions.length,
+      });
     } catch (error) {
       console.error(error);
       Alert.alert('Erro', 'Ocorreu um problema ao tentar ler o arquivo de backup.');
@@ -435,7 +417,7 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
       {/* About */}
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>SOBRE</Text>
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <MenuItem icon="information-circle-outline" label="Versão" value="1.1.0" colors={colors} />
+        <MenuItem icon="information-circle-outline" label="Versão" value={APP_VERSION} colors={colors} />
         <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
           <MenuItem
             icon="star-outline"
@@ -451,22 +433,7 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
         <MenuItem
           icon="trash-outline"
           label="Limpar todos os dados"
-          onPress={() => {
-            if (Platform.OS === 'web') {
-              if (window.confirm('Atenção: Isso irá apagar todos os dados permanentemente. Tem certeza?')) {
-                clearAllData()
-              }
-            } else {
-              Alert.alert(
-                'Atenção Crítica',
-                'Isso irá apagar todos os seus dados permanentemente e não pode ser desfeito. Faça um backup antes. Tem certeza?',
-                [
-                  { text: 'Cancelar', style: 'cancel' },
-                  { text: 'Apagar Tudo', style: 'destructive', onPress: clearAllData }
-                ]
-              )
-            }
-          }}
+          onPress={() => setShowClearAllConfirm(true)}
           danger
           colors={colors}
         />
@@ -476,6 +443,28 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
         Horizonte · Gestão Financeira Pessoal
       </Text>
       <View style={{ height: 20 }} />
+
+      <ConfirmDeleteModal
+        visible={showClearAllConfirm}
+        title="Limpar todos os dados?"
+        description="Isso irá excluir todos os seus dados permanentemente e esta ação não pode ser desfeita. Faça um backup antes de continuar."
+        confirmText="Excluir tudo"
+        onClose={() => setShowClearAllConfirm(false)}
+        onConfirm={clearAllData}
+      />
+
+      <ConfirmDeleteModal
+        visible={!!pendingRestore}
+        title="Restaurar backup?"
+        description={`Isso irá substituir todos os dados atuais e restaurar o backup com ${pendingRestore?.txCount ?? 0} lançamentos. Tem certeza?`}
+        confirmText="Restaurar"
+        onClose={() => setPendingRestore(null)}
+        onConfirm={async () => {
+          if (!pendingRestore) return;
+          await restoreFromBackup(pendingRestore.raw);
+          Alert.alert('Sucesso!', 'Backup restaurado. Seus dados já foram recarregados.');
+        }}
+      />
 
       {/* Modais de Tema e Cor */}
       <Modal visible={themeModalVisible} transparent animationType="fade" onRequestClose={() => setThemeModalVisible(false)}>

@@ -27,12 +27,10 @@ import { useStoreContext } from '@/context/StoreContext';
 import { Transaction, Account, TransactionType } from '@/constants/types';
 import { TransactionDetailModal } from '../TransactionDetailModal';
 import { AddTransactionModal } from '../AddTransactionModal';
-import {
-  GestureHandlerRootView,
-  Swipeable,
-} from 'react-native-gesture-handler';
+import { Swipeable } from 'react-native-gesture-handler';
 import { RecurrenceActionModal } from '../RecurrenceActionModal';
 import { ConfirmDeleteModal } from '../ConfirmDeleteModal';
+import { isTransactionPartOfFamily } from '@/lib/creditInstallments';
 import { SearchBar } from '../SearchBar';
 import { useTransactionSearch } from '@/hooks/useTransactionSearch';
 import { useSavingsGoals } from '@/hooks/useSavingsGoals';
@@ -43,11 +41,45 @@ const MONTHS = [
 ];
 const EMPTY_TRANSACTIONS: Transaction[] = [];
 
+type SaldosGoalsBridge = Pick<
+  ReturnType<typeof useSavingsGoals>,
+  'goals' | 'deposits' | 'addDeposit' | 'deleteDeposit'
+>;
+
 interface SaldosScreenProps {
   onOpenCreditCard?: (card: Account) => void;
+  savingsGoals?: SaldosGoalsBridge;
 }
 
-export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
+export function SaldosScreen({ onOpenCreditCard, savingsGoals }: SaldosScreenProps) {
+  if (savingsGoals) {
+    return (
+      <SaldosScreenContent
+        onOpenCreditCard={onOpenCreditCard}
+        savingsGoals={savingsGoals}
+      />
+    );
+  }
+  return <SaldosScreenWithGoals onOpenCreditCard={onOpenCreditCard} />;
+}
+
+function SaldosScreenWithGoals({ onOpenCreditCard }: { onOpenCreditCard?: (card: Account) => void }) {
+  const savingsGoals = useSavingsGoals();
+  return (
+    <SaldosScreenContent
+      onOpenCreditCard={onOpenCreditCard}
+      savingsGoals={savingsGoals}
+    />
+  );
+}
+
+function SaldosScreenContent({
+  onOpenCreditCard,
+  savingsGoals,
+}: {
+  onOpenCreditCard?: (card: Account) => void;
+  savingsGoals: SaldosGoalsBridge;
+}) {
   const { colors } = useTheme();
   const {
     accounts,
@@ -61,7 +93,7 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
     deleteTransaction,
     loading,
   } = useStoreContext();
-  const { goals, addDeposit, deposits, deleteDeposit } = useSavingsGoals();
+  const { goals, addDeposit, deposits, deleteDeposit } = savingsGoals;
   const insets = useSafeAreaInsets();
 
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
@@ -161,9 +193,9 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
     }
   };
 
-  const changeMonth = (offset: number) => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + offset, 1));
-  };
+  const changeMonth = useCallback((offset: number) => {
+    setCurrentDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + offset, 1));
+  }, []);
 
   // CÁLCULO DE ENTRADAS E SAÍDAS DO MÊS ATUAL
   const currentMonthStats = useMemo(() => {
@@ -177,7 +209,7 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
       if (tx.type === 'receita' && tx.paid) {
         income += tx.amount;
       } else if (tx.type === 'despesa') {
-        const isInvoicePayment = tx.description.startsWith('Pagamento Fatura -') || tx.description.startsWith('Antecipação Fatura -');
+        const isInvoicePayment = tx.description.startsWith('Pagamento Fatura -') || tx.description.startsWith('Antecipação -') || tx.description.startsWith('Antecipação Fatura -');
 
         if (tx.paymentMethod === 'credito') {
           expenseCredit += tx.amount;
@@ -379,7 +411,7 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
   const handleDeletePrompt = useCallback((txId: string) => {
     const tx = transactions.find((t) => t.id === txId);
     if (!tx) return;
-    const isFamily = tx.groupId || tx.id.includes('-');
+    const isFamily = isTransactionPartOfFamily(tx, transactions);
     if (isFamily) {
       closeCurrentlyOpenRow();
       setRecurrenceDeleteData(txId);
@@ -395,11 +427,11 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
       onPress={() => handleDeletePrompt(txId)}
     >
       <Ionicons name='trash-outline' size={24} color='#FFF' />
-      <Text style={styles.hiddenActionText}>Apagar</Text>
+      <Text style={styles.hiddenActionText}>Excluir</Text>
     </TouchableOpacity>
   ), [colors.destructive, handleDeletePrompt]);
 
-  const renderHeader = () => (
+  const listHeader = useMemo(() => (
     <View style={{ gap: 16, paddingBottom: 8 }}>
       {/* 1. CARD DE SALDO TOTAL */}
       <View style={[styles.balanceCard, { backgroundColor: colors.hero }]}>
@@ -625,7 +657,22 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
         </View>
       )}
     </View>
-  );
+  ), [
+    colors,
+    activeAccountsConfigured,
+    customTotalBalance,
+    currentMonthStats,
+    overduePendingTransactions,
+    accounts,
+    cardInvoicesMap,
+    onOpenCreditCard,
+    activeFiltersCount,
+    filterPaymentMethod,
+    filterType,
+    isSearchActive,
+    currentDate,
+    changeMonth,
+  ]);
 
   // Determine which data source to use based on search state
   const listData = isSearchActive ? displayedResults : paginatedTransactions;
@@ -659,7 +706,7 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
 
     return (
       <Swipeable
-        ref={(ref) => { if (ref) rowRefs.set(tx.id, ref); }}
+        ref={(ref) => { if (ref) rowRefs.set(tx.id, ref); else rowRefs.delete(tx.id); }}
         renderRightActions={() => renderRightActions(tx.id)}
         onSwipeableWillOpen={() => {
           if (currentlyOpenRowRef.current && currentlyOpenRowRef.current !== tx.id) closeCurrentlyOpenRow();
@@ -692,7 +739,7 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
   if (loading) return <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}><ActivityIndicator size='large' color={colors.primaryText} /></View>;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <View style={{ flex: 1 }}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         {/* SEARCH BAR - Outside FlatList to prevent keyboard dismissal on re-render */}
         <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
@@ -707,7 +754,7 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
           data={listData}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
-          ListHeaderComponent={renderHeader}
+          ListHeaderComponent={listHeader}
           onEndReached={isSearchActive ? searchLoadMore : handleLoadMore}
           onEndReachedThreshold={0.5}
           keyboardShouldPersistTaps="handled"
@@ -735,10 +782,6 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
           onClose={() => { setIsEditing(false); setSelectedTx(null); }} 
           onAdd={async (tx) => {
             await addTransaction(tx);
-            if (tx.type === 'transferencia' && tx.targetAccountId?.startsWith('goal_')) {
-              const goalId = tx.targetAccountId.replace('goal_', '');
-              await addDeposit(goalId, tx.amount, tx.accountId);
-            }
           }} 
           onUpdate={updateTransaction} 
           accounts={accounts} 
@@ -905,9 +948,8 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
               if (matchingDeposit) {
                 try {
                   await deleteDeposit(matchingDeposit.id);
-                  console.log('[DEBUG] SaldosScreen auto-deleted matching deposit', matchingDeposit.id);
                 } catch (e) {
-                  console.error('[DEBUG] Failed to delete matching deposit', e);
+                  console.error('Erro ao excluir depósito vinculado à meta:', e);
                 }
               }
             }
@@ -969,7 +1011,7 @@ export function SaldosScreen({ onOpenCreditCard }: SaldosScreenProps) {
           </View>
         </TouchableOpacity>
       </Modal>
-    </GestureHandlerRootView>
+    </View>
   );
 }
 

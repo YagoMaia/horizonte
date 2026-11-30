@@ -54,11 +54,23 @@ export const BalanceChart = React.memo(({ transactions, period, refDate }: Balan
                 keys.push(toDateKey(d));
             }
 
+            const isRelevant = (tx: Transaction) => {
+                if (!tx.paid || !tx.date || tx.type === 'transferencia') return false;
+                if (
+                    tx.type === 'despesa' &&
+                    (tx.description.startsWith('Pagamento Fatura -') ||
+                        tx.description.startsWith('Antecipação -') ||
+                        tx.description.startsWith('Antecipação Fatura -'))
+                ) return false;
+                if (tx.type === 'receita' && tx.paymentMethod === 'credito' && tx.description === 'Pagamento Antecipado') return false;
+                return true;
+            };
+
             // Agregação Single-Pass O(N) — sem new Date(tx.date)
             const balanceMap = new Map<string, number>();
             for (let i = 0; i < transactions.length; i++) {
                 const tx = transactions[i];
-                if (!tx.paid || !tx.date) continue;
+                if (!isRelevant(tx)) continue;
                 const txKey = tx.date.substring(0, 10);
                 const delta = tx.type === 'receita' ? tx.amount : -tx.amount;
                 balanceMap.set(txKey, (balanceMap.get(txKey) || 0) + delta);
@@ -81,7 +93,16 @@ export const BalanceChart = React.memo(({ transactions, period, refDate }: Balan
             const balanceMap = new Map<string, number>();
             for (let i = 0; i < transactions.length; i++) {
                 const tx = transactions[i];
-                if (!tx.paid || !tx.date) continue;
+                if (
+                    !tx.paid ||
+                    !tx.date ||
+                    tx.type === 'transferencia' ||
+                    (tx.type === 'despesa' &&
+                        (tx.description.startsWith('Pagamento Fatura -') ||
+                            tx.description.startsWith('Antecipação -') ||
+                            tx.description.startsWith('Antecipação Fatura -'))) ||
+                    (tx.type === 'receita' && tx.paymentMethod === 'credito' && tx.description === 'Pagamento Antecipado')
+                ) continue;
                 const txMonthKey = tx.date.substring(0, 7);
                 const delta = tx.type === 'receita' ? tx.amount : -tx.amount;
                 balanceMap.set(txMonthKey, (balanceMap.get(txMonthKey) || 0) + delta);
@@ -106,7 +127,17 @@ export const BalanceChart = React.memo(({ transactions, period, refDate }: Balan
             const balanceMap = new Map<string, number>();
             for (let i = 0; i < transactions.length; i++) {
                 const tx = transactions[i];
-                if (!tx.paid || !tx.date || !tx.date.startsWith(targetYearStr)) continue;
+                if (
+                    !tx.paid ||
+                    !tx.date ||
+                    !tx.date.startsWith(targetYearStr) ||
+                    tx.type === 'transferencia' ||
+                    (tx.type === 'despesa' &&
+                        (tx.description.startsWith('Pagamento Fatura -') ||
+                            tx.description.startsWith('Antecipação -') ||
+                            tx.description.startsWith('Antecipação Fatura -'))) ||
+                    (tx.type === 'receita' && tx.paymentMethod === 'credito' && tx.description === 'Pagamento Antecipado')
+                ) continue;
                 const txMonthKey = tx.date.substring(0, 7);
                 const delta = tx.type === 'receita' ? tx.amount : -tx.amount;
                 balanceMap.set(txMonthKey, (balanceMap.get(txMonthKey) || 0) + delta);

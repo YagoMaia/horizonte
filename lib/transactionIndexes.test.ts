@@ -27,4 +27,56 @@ describe('buildTransactionIndexes', () => {
     expect(indexes.reportingTransactions.every(tx => tx.paid && tx.type !== 'transferencia')).toBe(true)
     expect(elapsed).toBeLessThan(250)
   })
+
+  it('excludes credit card invoice payments and anticipations from reportingTransactions', () => {
+    const transactions: Transaction[] = [
+      {
+        id: '1',
+        description: 'Supermercado',
+        amount: 200,
+        type: 'despesa',
+        date: '2026-04-10T12:00:00.000Z',
+        accountId: 'card-1',
+        recurrence: 'unica',
+        paid: true,
+        paymentMethod: 'credito',
+      },
+      {
+        id: '2',
+        description: 'Pagamento Fatura - Nubank',
+        amount: 200,
+        type: 'despesa',
+        date: '2026-04-15T12:00:00.000Z',
+        accountId: 'bank-1',
+        recurrence: 'unica',
+        paid: true,
+        paymentMethod: 'debito',
+      },
+      {
+        id: '3',
+        description: 'Antecipação - Nubank',
+        amount: 50,
+        type: 'despesa',
+        date: '2026-04-12T12:00:00.000Z',
+        accountId: 'bank-1',
+        recurrence: 'unica',
+        paid: true,
+        paymentMethod: 'debito',
+      },
+      {
+        id: '4',
+        description: 'Pagamento Antecipado',
+        amount: 50,
+        type: 'receita',
+        date: '2026-04-12T12:00:00.000Z',
+        accountId: 'card-1',
+        recurrence: 'unica',
+        paid: true,
+        paymentMethod: 'credito',
+      },
+    ]
+
+    const indexes = buildTransactionIndexes(transactions)
+    expect(indexes.reportingTransactions.map(t => t.id)).toEqual(['1'])
+  })
 })

@@ -20,7 +20,12 @@ import { useSavingsGoals } from "@/hooks/useSavingsGoals";
 import { formatCurrency, formatDateShort, getTransactionVisuals } from "@/lib/utils";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { HorizonProjectionChart } from "@/components/HorizonProjectionChart";
+import { HorizonPlanning } from "@/components/HorizonPlanning";
 import { horizonChartStart, selectHorizonDays } from "@/lib/horizonChart";
+import { projectHorizon } from "@/lib/horizonProjection";
+import { buildTransactionIndexes } from "@/lib/transactionIndexes";
+import { emitAppEvent } from "@/lib/appEvents";
+import { Transaction } from "@/constants/types";
 
 const MONTH_NAMES = [
   "Janeiro",
@@ -176,6 +181,7 @@ export function HorizonteScreen() {
       : [...activeGoalIds, id];
     setActiveGoalIds(newIds);
     await AsyncStorage.setItem("@horizonte:active_goals", JSON.stringify(newIds));
+    emitAppEvent('planning');
   };
 
   const saveBudget = async () => {
@@ -224,266 +230,71 @@ export function HorizonteScreen() {
       .reduce((s, a) => s + a.balance, 0) + activeGoalsBalance,
   [accounts, selectedAccountIds, activeGoalsBalance]);
 
-  // 👉 O MOTOR CONTÍNUO MULTI-MÊS
-  const { resultsMap, firstNegativeDate } = useMemo(() => {
-    const isPast =
-      year < startOfToday.getFullYear() ||
-      (year === startOfToday.getFullYear() && month < startOfToday.getMonth());
-    const startYear = isPast ? year : startOfToday.getFullYear();
-    const startMonth = isPast ? month : startOfToday.getMonth();
+  const [scenario, setScenario] = useState<Transaction[]>([]);
 
-    // 1. Descobre o saldo exato no início do mês de partida (desfazendo o futuro)
-    // Consideramos apenas as contas ativas no planejamento
-    let openingBalance = activeBalance;
-    
-    // Transações já pagas que aconteceram do início do mês de partida até hoje
-    // Precisamos retroceder o saldo até o dia 01 do mês de partida
-    // IDs de contas ativas que NÃO são cartão de crédito (afetam o saldo real)
-    const activeCashAccountIds = new Set(
-      accounts
-        .filter(a => selectedAccountIds.includes(a.id) && a.type !== 'cartao_credito')
-        .map(a => a.id)
-    );
+  // 👉 O MOTOR CONTÍNUO MULTI-MÊS (unificado em lib/horizonProjection.ts)
+  const { resultsMap, firstNegativeDate } = useMemo(
+    () =>
+      projectHorizon({
+        transactions,
+        transactionIndexes,
+        accounts,
+        selectedAccountIds,
+        activeGoalIdSet,
+        activeBalance,
+        year,
+        month,
+        startOfToday,
+        getEffectiveBudget,
+      }),
+    [
+      transactions,
+      transactionIndexes,
+      accounts,
+      selectedAccountIds,
+      activeGoalIdSet,
+      activeBalance,
+      year,
+      month,
+      startOfToday,
+      getEffectiveBudget,
+    ],
+  );
 
-    const startMonthStr = String(startMonth + 1).padStart(2, '0');
-    const startMonthPrefix = `${startYear}-${startMonthStr}`;
+  const basePlanningDays = useMemo(
+    () => selectHorizonDays(resultsMap, startOfToday, 90),
+    [resultsMap, startOfToday],
+  );
 
-    const txsToUndo = transactions.filter((tx) => {
-      if (!tx.paid || !tx.date) return false;
-      // Transações de cartão de crédito não afetam o saldo das contas bancárias diretamente.
-      // O impacto no caixa vem das faturas virtuais (creditExpense) ou do pagamento da fatura (paymentMethod='debito').
-      if (tx.paymentMethod === 'credito') return false;
-      return tx.date >= startMonthPrefix;
+  const simulatedPlanningDays = useMemo(() => {
+    if (scenario.length === 0) return basePlanningDays;
+    const combined = [...transactions, ...scenario];
+    const simProjection = projectHorizon({
+      transactions: combined,
+      transactionIndexes: buildTransactionIndexes(combined),
+      accounts,
+      selectedAccountIds,
+      activeGoalIdSet,
+      activeBalance,
+      year,
+      month,
+      startOfToday,
+      getEffectiveBudget,
     });
-
-    txsToUndo.forEach((tx) => {
-      const isFromActiveAccount = activeCashAccountIds.has(tx.accountId);
-      const isToActiveAccount = tx.type === 'transferencia' && tx.targetAccountId && activeCashAccountIds.has(tx.targetAccountId);
-
-      // Transferências para/de metas ATIVAS no Horizonte são neutras (o saldo da meta já está incluído no activeBalance)
-      const goalId = tx.targetAccountId?.startsWith('goal_')
-        ? tx.targetAccountId.replace('goal_', '')
-        : tx.accountId?.startsWith('goal_')
-        ? tx.accountId.replace('goal_', '')
-        : null;
-      const isActiveGoalTransfer = goalId !== null && activeGoalIdSet.has(goalId);
-      if (isActiveGoalTransfer) return; // Ignora — o saldo da meta já está contabilizado
-
-      if (tx.type === 'receita' && isFromActiveAccount) openingBalance -= tx.amount;
-      else if (tx.type === 'despesa' && isFromActiveAccount) openingBalance += tx.amount;
-      else if (tx.type === 'transferencia') {
-        if (isFromActiveAccount) openingBalance += tx.amount; // Saiu da conta ativa, devolvemos
-        if (isToActiveAccount) openingBalance -= tx.amount;   // Entrou na conta ativa, removemos
-      }
-    });
-
-    let runningBalance = openingBalance;
-    const resultsMap: Record<string, any[]> = {};
-    let firstNegDate: string | null = null;
-
-    let simYear = startYear;
-    let simMonth = startMonth;
-
-    // Alvo final: até o fim do próximo ano (máximo 1 ano à frente do ano atual)
-    const horizonEnd = new Date(startOfToday.getFullYear() + 1, 11, 31);
-    
-    // Alvo visual: O mês que o utilizador escolheu + 2 meses para a frente (para encher a grelha)
-    let visualEndYear = year;
-    let visualEndMonth = month + 2;
-    if (visualEndMonth > 11) {
-      visualEndMonth -= 12;
-      visualEndYear++;
-    }
-
-    const visualEndDate = new Date(visualEndYear, visualEndMonth, 31);
-    const chartEndDate = horizonChartStart(year, month, startOfToday);
-    chartEndDate.setDate(chartEndDate.getDate() + 89);
-    const calculationEndDate = new Date(Math.max(visualEndDate.getTime(), horizonEnd.getTime(), chartEndDate.getTime()));
-
-    // Faturas virtuais usam o índice compartilhado; o agrupamento por dia já veio do store.
-    const virtualInvoiceTxs: Record<string, any[]> = {};
-    const txsByMonthAndDay = transactionIndexes.byMonthAndDay;
-
-    accounts.filter(a => a.type === 'cartao_credito').forEach(card => {
-      const closingDay = card.closingDay || 25;
-      const dueDay = card.dueDay || 5;
-      
-      const cardUnpaidTxs = (transactionIndexes.creditByCard.get(card.id) ?? [])
-        .filter(tx => !tx.paid);
-      
-      const invoiceTotals: Record<string, number> = {};
-      
-      cardUnpaidTxs.forEach(tx => {
-        if (!tx.date) return;
-        const y = parseInt(tx.date.substring(0, 4), 10);
-        const mStr = parseInt(tx.date.substring(5, 7), 10);
-        const d = parseInt(tx.date.substring(8, 10), 10);
-        
-        let m = mStr;
-        let invoiceY = y;
-        if (d >= closingDay) m += 1;
-        if (dueDay < closingDay) m += 1;
-        while (m > 12) { m -= 12; invoiceY += 1; }
-        
-        const invoiceMonth = m - 1;
-        const dateKey = `${invoiceY}-${invoiceMonth}-${dueDay}`;
-        
-        invoiceTotals[dateKey] = (invoiceTotals[dateKey] || 0) + (tx.type === 'receita' ? -tx.amount : tx.amount);
-      });
-      
-      Object.entries(invoiceTotals).forEach(([dateKey, amount]) => {
-        if (amount > 0) {
-          if (!virtualInvoiceTxs[dateKey]) virtualInvoiceTxs[dateKey] = [];
-          const [y, m, d] = dateKey.split('-').map(Number);
-          virtualInvoiceTxs[dateKey].push({
-            id: `virtual-invoice-${card.id}-${dateKey}`,
-            description: `Fatura ${card.name}`,
-            amount: amount,
-            type: 'despesa',
-            date: new Date(y, m, d).toISOString(),
-            accountId: card.id,
-            paymentMethod: 'debito', // Para não ser filtrado no effectiveDayTxs
-            paid: false,
-            isVirtual: true, // Tag para identificar que impacta o caixa independente da conta
-          });
-        }
-      });
-    });
-
-    // 2. Roda a fita do tempo
-    while (new Date(simYear, simMonth, 1) <= calculationEndDate) {
-      const simDaysCount = getDaysInMonth(simYear, simMonth);
-      const simBudget = getEffectiveBudget(simYear, simMonth);
-      const monthKey = `${simYear}-${simMonth}`;
-      const monthDays = [];
-
-      const searchPrefix = `${simYear}-${String(simMonth + 1).padStart(2, '0')}`;
-      const txsByDay = txsByMonthAndDay.get(searchPrefix);
-
-      let accumulatedMonthlyExpense = 0;
-      let frozenFutureDailyPlan = 0;
-
-      for (let d = 1; d <= simDaysCount; d++) {
-        const dbTxs = txsByDay?.get(d) || [];
-        const vTxs = virtualInvoiceTxs[`${simYear}-${simMonth}-${d}`] || [];
-        const dayTxs = [...dbTxs, ...vTxs];
-        
-        const effectiveDayTxs = dayTxs.filter(tx => tx.paymentMethod !== 'credito');
-
-        const income = effectiveDayTxs
-          .filter((t) => {
-            if (t.isVirtual) return t.type === 'receita';
-            if (t.type === 'receita' && activeCashAccountIds.has(t.accountId)) return true;
-            if (t.type === 'transferencia' && t.targetAccountId && activeCashAccountIds.has(t.targetAccountId) && !activeCashAccountIds.has(t.accountId)) {
-              // Resgates de metas ATIVAS são neutros — o saldo delas já está em activeBalance.
-              // Contar o resgate como income causaria dupla contagem positiva.
-              const srcGoalId = t.accountId?.startsWith('goal_') ? t.accountId.replace('goal_', '') : null;
-              if (srcGoalId && activeGoalIdSet.has(srcGoalId)) return false;
-              return true;
-            }
-            return false;
-          })
-          .reduce((s, t) => s + t.amount, 0);
-
-        const expense = effectiveDayTxs
-          .filter((t) => {
-            if (t.isVirtual) return false;
-            if (t.type === 'despesa' && activeCashAccountIds.has(t.accountId)) return true;
-            return false;
-          })
-          .reduce((s, t) => s + t.amount, 0);
-
-        // Transferências impactam o saldo mas não são classificadas como "gasto"
-        // Transferências para/de metas ATIVAS são neutras — o saldo delas já está no activeBalance
-        const transferOut = effectiveDayTxs
-          .filter((t) => {
-            if (t.type !== 'transferencia') return false;
-            if (!activeCashAccountIds.has(t.accountId)) return false;
-            // Metas ativas: aporte é neutro (vai de uma "conta ativa" para outra)
-            const tGoalId = t.targetAccountId?.startsWith('goal_')
-              ? t.targetAccountId.replace('goal_', '')
-              : null;
-            if (tGoalId && activeGoalIdSet.has(tGoalId)) return false;
-            // Resgates de metas ativas: também neutros
-            const sGoalId = t.accountId?.startsWith('goal_')
-              ? t.accountId.replace('goal_', '')
-              : null;
-            if (sGoalId && activeGoalIdSet.has(sGoalId)) return false;
-            return !t.targetAccountId || !activeCashAccountIds.has(t.targetAccountId);
-          })
-          .reduce((s, t) => s + t.amount, 0);
-
-        // Faturas de cartão de crédito (transações virtuais de fatura)
-        const creditExpense = effectiveDayTxs
-          .filter((t) => t.isVirtual && t.type === 'despesa')
-          .reduce((s, t) => s + t.amount, 0);
-
-        const dayDate = new Date(simYear, simMonth, d);
-        const isDayPast =
-          dayDate <
-          new Date(startOfToday.getFullYear(), startOfToday.getMonth(), startOfToday.getDate());
-        const isDayToday =
-          d === startOfToday.getDate() &&
-          simMonth === startOfToday.getMonth() &&
-          simYear === startOfToday.getFullYear();
-
-        if (isDayPast) accumulatedMonthlyExpense += expense;
-
-        let dailyPlan = 0;
-        if (simBudget > 0) {
-          if (isDayPast || isDayToday) {
-            const remainingBudget = simBudget - accumulatedMonthlyExpense;
-            const remainingDays = simDaysCount - d + 1;
-            dailyPlan =
-              remainingBudget > 0 ? remainingBudget / remainingDays : 0;
-            if (isDayToday) frozenFutureDailyPlan = dailyPlan;
-          } else {
-            const isFutureMonthSim =
-              simMonth > startOfToday.getMonth() || simYear > startOfToday.getFullYear();
-            dailyPlan = isFutureMonthSim
-              ? simBudget / simDaysCount
-              : frozenFutureDailyPlan;
-          }
-        }
-
-        const dayNet = income - expense - transferOut - creditExpense;
-        if (isDayPast) {
-          runningBalance += dayNet;
-        } else {
-          runningBalance += dayNet - dailyPlan;
-        }
-
-        if (runningBalance < 0 && !firstNegDate && !isDayPast && dayDate <= horizonEnd) {
-          firstNegDate = dayDate.toISOString();
-        }
-
-        monthDays.push({
-          day: d,
-          weekDay: getWeekDay(simYear, simMonth, d),
-          income,
-          expense,
-          transferOut,
-          creditExpense,
-          dailyPlan,
-          balance: runningBalance,
-          isPast: isDayPast,
-          isToday: isDayToday,
-          fullDate: dayDate.toISOString(),
-          transactions: dayTxs,
-        });
-      }
-
-      resultsMap[monthKey] = monthDays;
-      simMonth++;
-      if (simMonth > 11) {
-        simMonth = 0;
-        simYear++;
-      }
-    }
-
-    return { resultsMap, firstNegativeDate: firstNegDate };
-  }, [transactions, transactionIndexes, activeBalance, selectedAccountIds, activeGoalIdSet, activeGoalIds, year, month, getEffectiveBudget, startOfToday]);
-
+    return selectHorizonDays(simProjection.resultsMap, startOfToday, 90);
+  }, [
+    scenario,
+    basePlanningDays,
+    transactions,
+    accounts,
+    selectedAccountIds,
+    activeGoalIdSet,
+    activeBalance,
+    year,
+    month,
+    startOfToday,
+    getEffectiveBudget,
+  ]);
   // Extrai o mês focado para o Modo Lista e Resumo
   const focusedMonthKey = `${year}-${month}`;
   const days = resultsMap[focusedMonthKey] || [];
@@ -990,6 +801,19 @@ export function HorizonteScreen() {
         </Text>
         <Ionicons name={summaryExpanded ? "chevron-up" : "chevron-down"} size={20} color={colors.primaryText} />
       </TouchableOpacity>
+      {summaryExpanded && (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
+          <HorizonPlanning
+            accounts={accounts}
+            selectedAccountIds={selectedAccountIds}
+            baseDays={basePlanningDays}
+            simulatedDays={simulatedPlanningDays}
+            scenario={scenario}
+            onScenario={setScenario}
+            today={startOfToday}
+          />
+        </View>
+      )}
       {summaryExpanded && (
       <View
         style={[

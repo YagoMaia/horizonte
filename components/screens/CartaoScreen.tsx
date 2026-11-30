@@ -11,7 +11,6 @@ import {
   Alert,
   Platform,
   TextInput,
-  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
@@ -73,9 +72,10 @@ function buildTimelineForCard(
   const openInvoiceValue = getInvoiceForTx(today.toISOString(), card).value;
 
   for (let delta = centeredOffset - 2; delta <= centeredOffset + 2; delta++) {
-    const base = new Date();
-    base.setMonth(base.getMonth() + delta);
-    const inv = getInvoiceForTx(base.toISOString(), card);
+    const targetMonthDate = new Date(today.getFullYear(), today.getMonth() + delta, 1, 12, 0, 0);
+    const maxDay = new Date(targetMonthDate.getFullYear(), targetMonthDate.getMonth() + 1, 0).getDate();
+    targetMonthDate.setDate(Math.min(today.getDate(), maxDay));
+    const inv = getInvoiceForTx(targetMonthDate.toISOString(), card);
     const tValue = inv.value;
 
     const invTxs = invoiceGroups.get(tValue) ?? [];
@@ -222,8 +222,10 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
         isAll: false
       };
 
-    const baseDate = new Date();
-    baseDate.setMonth(baseDate.getMonth() + monthOffset);
+    const nowRef = new Date();
+    const baseDate = new Date(nowRef.getFullYear(), nowRef.getMonth() + monthOffset, 1, 12, 0, 0);
+    const maxBaseDay = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 0).getDate();
+    baseDate.setDate(Math.min(nowRef.getDate(), maxBaseDay));
 
     if (selectedCard.id === 'all') {
       let tInvoice = 0;
@@ -456,8 +458,9 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
 
       const impacted: Array<{ month: number; year: number; value: number; originalInvoiceTotal: number }> = [];
       for (let i = 0; i < installments; i++) {
-        const purchaseDate = new Date();
-        purchaseDate.setMonth(purchaseDate.getMonth() + i);
+        const purchaseDate = new Date(now.getFullYear(), now.getMonth() + i, 1, 12, 0, 0);
+        const maxSimDay = new Date(purchaseDate.getFullYear(), purchaseDate.getMonth() + 1, 0).getDate();
+        purchaseDate.setDate(Math.min(now.getDate(), maxSimDay));
         const inv = getInvoiceForTx(purchaseDate.toISOString(), card);
 
         // Calcular o total existente para essa fatura específica
@@ -502,18 +505,6 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
     setIsSimModalOpen(true);
   };
 
-  if (creditCards.length === 0) {
-    return (
-      <View style={[styles.emptyContainer, { backgroundColor: colors.background }]}>
-        <View style={{ backgroundColor: colors.primarySoft, padding: 24, borderRadius: 28, marginBottom: 20 }}>
-          <Ionicons name='card-outline' size={56} color={colors.primaryText} />
-        </View>
-        <Text style={{ color: colors.foreground, fontSize: 24, fontWeight: '700', textAlign: 'center' }}>Seus cartões, sob controle.</Text>
-        <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>Cadastre um cartão em Contas para acompanhar suas faturas e parcelas.</Text>
-      </View>
-    );
-  }
-
   const renderTransaction = useCallback(({ item: tx }: { item: Transaction }) => {
     const visuals = getTransactionVisuals(tx.type, colors);
     const txCard = isAll ? accounts.find((a: Account) => a.id === tx.accountId) : null;
@@ -550,6 +541,18 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
 
   const statusConfig = useMemo(() => getStatusConfig(colors), [colors]);
   const statusCfg = statusConfig[invoiceStatus] || statusConfig['ZERADA'];
+
+  if (creditCards.length === 0) {
+    return (
+      <View style={[styles.emptyContainer, { backgroundColor: colors.background }]}>
+        <View style={{ backgroundColor: colors.primarySoft, padding: 24, borderRadius: 28, marginBottom: 20 }}>
+          <Ionicons name='card-outline' size={56} color={colors.primaryText} />
+        </View>
+        <Text style={{ color: colors.foreground, fontSize: 24, fontWeight: '700', textAlign: 'center' }}>Seus cartões, sob controle.</Text>
+        <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>Cadastre um cartão em Contas para acompanhar suas faturas e parcelas.</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>

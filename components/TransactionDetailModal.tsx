@@ -6,7 +6,6 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
-  Alert,
   ScrollView,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
@@ -16,6 +15,8 @@ import { useStoreContext } from '@/context/StoreContext'
 import { Transaction, SavingsGoal } from '@/constants/types'
 import { formatCurrency, formatDate, getTransactionVisuals } from '@/lib/utils'
 import { ConfirmDeleteModal } from './ConfirmDeleteModal'
+import { RecurrenceActionModal } from './RecurrenceActionModal'
+import { isTransactionPartOfFamily } from '@/lib/creditInstallments'
 
 interface TransactionDetailModalProps {
   transaction: Transaction | null
@@ -29,14 +30,16 @@ const RECURRENCE_LABELS: Record<string, string> = {
   diaria: 'Diária',
   semanal: 'Semanal',
   mensal: 'Mensal',
+  quinto_dia_util: '5º Dia Útil',
   anual: 'Anual',
 }
 
 export function TransactionDetailModal({ transaction, onClose, onEdit, goals }: TransactionDetailModalProps) {
   const { colors } = useTheme()
-  const { accounts, deleteTransaction } = useStoreContext()
+  const { accounts, transactions, deleteTransaction } = useStoreContext()
   const insets = useSafeAreaInsets()
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false)
+  const [showRecurrenceDelete, setShowRecurrenceDelete] = React.useState(false)
 
   if (!transaction) return null
 
@@ -55,17 +58,29 @@ export function TransactionDetailModal({ transaction, onClose, onEdit, goals }: 
     }
   }
 
+  const isFamily = isTransactionPartOfFamily(transaction, transactions)
+
+  const handleDeleteTrigger = () => {
+    if (isFamily) {
+      setShowRecurrenceDelete(true)
+    } else {
+      setShowDeleteConfirm(true)
+    }
+  }
+
   const handleDelete = async () => {
-    await deleteTransaction(transaction.id)
+    await deleteTransaction(transaction.id, 'single')
+    onClose()
+  }
+
+  const handleRecurrenceDelete = async (mode: 'single' | 'future' | 'all') => {
+    setShowRecurrenceDelete(false)
+    await deleteTransaction(transaction.id, mode)
     onClose()
   }
 
   const handleEdit = () => {
-    if (onEdit) {
-      onEdit(transaction)
-    } else {
-      Alert.alert('Editar', 'A funcionalidade de edição será implementada em breve!')
-    }
+    onEdit?.(transaction)
   }
 
   return (
@@ -83,10 +98,12 @@ export function TransactionDetailModal({ transaction, onClose, onEdit, goals }: 
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: colors.foreground }]}>Lançamento</Text>
           <View style={styles.headerActions}>
-            <TouchableOpacity onPress={handleEdit} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="pencil-outline" size={22} color={colors.foreground} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setShowDeleteConfirm(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            {onEdit && (
+              <TouchableOpacity onPress={handleEdit} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Ionicons name="pencil-outline" size={22} color={colors.foreground} />
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity onPress={handleDeleteTrigger} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <Ionicons name="trash-outline" size={22} color={colors.destructive} />
             </TouchableOpacity>
           </View>
@@ -152,6 +169,12 @@ export function TransactionDetailModal({ transaction, onClose, onEdit, goals }: 
           description={`Tem certeza que deseja excluir "${transaction.description}"? Esta ação não pode ser desfeita.`}
           onClose={() => setShowDeleteConfirm(false)}
           onConfirm={handleDelete}
+        />
+        <RecurrenceActionModal
+          visible={showRecurrenceDelete}
+          actionType="delete"
+          onClose={() => setShowRecurrenceDelete(false)}
+          onSelect={handleRecurrenceDelete}
         />
       </View>
     </Modal>

@@ -4,10 +4,9 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ActivityIndicator,
-  Alert,
 } from 'react-native'
+import Animated, { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@/hooks/useTheme'
@@ -15,6 +14,7 @@ import { useStoreContext } from '@/context/StoreContext'
 import { TabType, Account, SavingsGoal } from '@/constants/types'
 import { Layout } from '@/constants/theme'
 import { BottomNavigation } from '@/components/BottomNavigation'
+import { AnimatedPressable, FadeSlideView, MOTION_DURATION } from '@/components/ui/Motion'
 import { AddTransactionModal } from '@/components/AddTransactionModal'
 import { SaldosScreen } from '@/components/screens/SaldosScreen'
 import { HorizonteScreen } from '@/components/screens/HorizonteScreen'
@@ -31,19 +31,23 @@ import { useTrips } from '@/hooks/useTrips'
 import { ViagensScreen } from '@/components/screens/ViagensScreen'
 import { TripDetailScreen } from '@/components/screens/TripDetailScreen'
 import { TripFormModal } from '@/components/TripFormModal'
+import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal'
 import { Trip } from '@/constants/types'
 import { useBackNavigation } from '@/hooks/useBackNavigation'
 
 export default function HomePage() {
   const { colors, isDark, setThemeMode, isHydrated = true } = useTheme()
+  const reducedMotion = useReducedMotion()
   const store = useStoreContext()
   const savingsGoalsProps = useSavingsGoals()
   const tripsProps = useTrips()
   useHorizonAlerts(store, savingsGoalsProps.goals, savingsGoalsProps.loading)
-  const { goals, deposits, processOverdueRecurrences, syncWithTransactions, addDeposit } = savingsGoalsProps
+  const { goals, deposits, processOverdueRecurrences, syncWithTransactions } = savingsGoalsProps
   const [initialCardId, setInitialCardId] = useState<string | undefined>()
   const [modalVisible, setModalVisible] = useState(false)
   const [tripFormVisible, setTripFormVisible] = useState(false)
+  const handleOpenAddModal = useCallback(() => setModalVisible(true), [])
+  const handleCloseAddModal = useCallback(() => setModalVisible(false), [])
   
   // Internal navigation state for "metas" tab (stores selected goal object)
   const [selectedGoal, setSelectedGoal] = useState<SavingsGoal | null>(null)
@@ -51,6 +55,7 @@ export default function HomePage() {
   // Internal navigation state for "viagens" tab
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
   const [tripToEdit, setTripToEdit] = useState<Trip | undefined>()
+  const [tripToDelete, setTripToDelete] = useState<Trip | null>(null)
 
   // Abas em pilha: o botão voltar fecha a tela de detalhe, depois anda pelo
   // histórico de abas e só encerra o app na segunda pressão seguida.
@@ -103,16 +108,16 @@ export default function HomePage() {
   const recurrencesProcessedRef = useRef(false)
 
   // Recorrências vencidas são processadas somente uma vez por carregamento da
-  // store. Alterações comuns de transações não precisam repetir esse trabalho.
+  // store e das metas. Alterações comuns de transações não precisam repetir esse trabalho.
   useEffect(() => {
-    if (store.loading || recurrencesProcessedRef.current) return;
+    if (store.loading || savingsGoalsProps.loading || recurrencesProcessedRef.current) return;
 
     recurrencesProcessedRef.current = true;
     Promise.resolve(processOverdueRecurrences(store.addTransaction)).catch((error) => {
       recurrencesProcessedRef.current = false;
       console.error('Erro ao processar recorrências de metas:', error);
     });
-  }, [store.loading, store.addTransaction, processOverdueRecurrences]);
+  }, [store.loading, savingsGoalsProps.loading, store.addTransaction, processOverdueRecurrences]);
 
   const goalTransactionSignature = useMemo(() => {
     return store.transactions
@@ -135,14 +140,14 @@ export default function HomePage() {
 
   // A sincronização só roda quando um lançamento relacionado a uma meta muda.
   useEffect(() => {
-    if (store.loading) return;
+    if (store.loading || savingsGoalsProps.loading) return;
 
     Promise.resolve(syncWithTransactions(store.transactions)).catch((error) => {
       console.error('Erro ao sincronizar metas com transações:', error);
     });
-  }, [store.loading, goalTransactionSignature, syncWithTransactions]);
+  }, [store.loading, savingsGoalsProps.loading, goalTransactionSignature, syncWithTransactions]);
 
-  if (store.loading || !isHydrated) {
+  if (store.loading || !isHydrated || savingsGoalsProps.loading) {
     return (
       <View style={[styles.loading, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.primaryText} size="large" />
@@ -150,9 +155,11 @@ export default function HomePage() {
     )
   }
 
+  const screenTransitionKey = `${activeTab}:${selectedGoal?.id ?? ''}:${selectedTrip?.id ?? ''}`
+
   const renderScreen = () => {
     switch (activeTab) {
-      case 'saldos': return <SaldosScreen onOpenCreditCard={handleOpenCreditCard} />
+      case 'saldos': return <SaldosScreen onOpenCreditCard={handleOpenCreditCard} savingsGoals={savingsGoalsProps} />
       case 'horizonte': return <HorizonteScreen />
       case 'contas': return <ContasScreen />
       case 'cartao': 
@@ -219,17 +226,7 @@ export default function HomePage() {
                 setTripToEdit(selectedTrip);
                 setSelectedTrip(null);
               }}
-              onDelete={() => Alert.alert(
-                'Excluir viagem?',
-                `A viagem “${selectedTrip.name}” será removida, mas as transações permanecerão no extrato.`,
-                [
-                  { text: 'Cancelar', style: 'cancel' },
-                  { text: 'Excluir', style: 'destructive', onPress: async () => {
-                    await tripsProps.deleteTrip(selectedTrip.id);
-                    setSelectedTrip(null);
-                  } },
-                ],
-              )}
+              onDelete={() => setTripToDelete(selectedTrip)}
               onAddTransaction={() => {
                 setDefaultValues({ type: 'despesa', tripId: selectedTrip.id });
                 setModalVisible(true);
@@ -247,7 +244,7 @@ export default function HomePage() {
             onTripPress={(trip) => setSelectedTrip(trip)}
           />
         );
-      default: return <SaldosScreen onOpenCreditCard={handleOpenCreditCard} />
+      default: return <SaldosScreen onOpenCreditCard={handleOpenCreditCard} savingsGoals={savingsGoalsProps} />
     }
   }
 
@@ -266,9 +263,11 @@ export default function HomePage() {
 
         <View style={styles.headerRight}>
           {/* Contas shortcut */}
-          <TouchableOpacity
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Gerenciar contas"
+            haptic="selection"
+            scaleTo={0.94}
             style={[
               styles.headerBtn,
               { backgroundColor: activeTab === 'contas' ? colors.primarySoft : colors.card, borderColor: colors.border }
@@ -276,17 +275,18 @@ export default function HomePage() {
             onPress={() => {
               navigateTo(activeTab === 'contas' ? 'saldos' : 'contas');
             }}
-            activeOpacity={0.7}
           >
             <Ionicons
               name="wallet-outline"
               size={20}
               color={activeTab === 'contas' ? colors.primaryText : colors.mutedForeground}
             />
-          </TouchableOpacity>
+          </AnimatedPressable>
 
           {/* Theme shortcut */}
-          <TouchableOpacity
+          <AnimatedPressable
+            haptic="selection"
+            scaleTo={0.94}
             style={[
               styles.headerBtn,
               { backgroundColor: colors.card, borderColor: colors.border }
@@ -294,55 +294,50 @@ export default function HomePage() {
             onPress={() => setThemeMode(isDark ? 'light' : 'dark')}
             accessibilityRole="button"
             accessibilityLabel={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
-            activeOpacity={0.8}
           >
             <Ionicons
               name={isDark ? 'sunny-outline' : 'moon-outline'}
               size={20}
               color={colors.mutedForeground}
             />
-          </TouchableOpacity>
+          </AnimatedPressable>
         </View>
       </View>
 
       {/* Content */}
-      <View style={styles.content}>
+      <FadeSlideView transitionKey={screenTransitionKey} style={styles.content}>
         {renderScreen()}
-      </View>
+      </FadeSlideView>
 
       {/* Confirmação de saída: a segunda pressão seguida no voltar encerra o app */}
       {exitHintVisible && (
-        <View
+        <Animated.View
+          entering={reducedMotion ? undefined : FadeInDown.duration(MOTION_DURATION.fast)}
+          exiting={reducedMotion ? undefined : FadeOutDown.duration(MOTION_DURATION.fast)}
           pointerEvents="none"
           accessibilityLiveRegion="polite"
           style={[styles.exitHint, { backgroundColor: colors.hero }]}
         >
           <Text style={[styles.exitHintText, { color: colors.heroForeground }]}>Pressione voltar novamente para sair</Text>
-        </View>
+        </Animated.View>
       )}
 
       {/* Bottom Nav */}
       <BottomNavigation
         activeTab={activeTab}
         onTabChange={navigateTo}
-        onAddClick={() => setModalVisible(true)}
+        onAddClick={handleOpenAddModal}
       />
 
       {/* Modal */}
       <AddTransactionModal
         visible={modalVisible}
-        onClose={() => setModalVisible(false)}
+        onClose={handleCloseAddModal}
         onAdd={async (tx) => {
           try {
             await store.addTransaction(tx);
-            
-            if (tx.type === 'transferencia' && tx.targetAccountId?.startsWith('goal_')) {
-              const goalId = tx.targetAccountId.replace('goal_', '');
-              
-              await addDeposit(goalId, tx.amount, tx.accountId);
-            }
           } catch (error) {
-            console.error('[DEBUG] index.tsx onAdd -> ERROR:', error);
+            console.error('Erro ao adicionar lançamento:', error);
           }
         }}
         accounts={store.accounts}
@@ -359,6 +354,18 @@ export default function HomePage() {
         onSubmit={async (input) => {
           await tripsProps.createTrip(input);
           setTripFormVisible(false);
+        }}
+      />
+
+      <ConfirmDeleteModal
+        visible={!!tripToDelete}
+        title="Excluir viagem?"
+        description={`A viagem “${tripToDelete?.name ?? ''}” será removida, mas as transações permanecerão no extrato.`}
+        onClose={() => setTripToDelete(null)}
+        onConfirm={async () => {
+          if (!tripToDelete) return;
+          await tripsProps.deleteTrip(tripToDelete.id);
+          setSelectedTrip(null);
         }}
       />
     </SafeAreaView>

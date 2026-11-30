@@ -16,6 +16,7 @@ import { useTheme } from '@/hooks/useTheme'
 import { useStoreContext } from '@/context/StoreContext'
 import { RecurringExpenseCategory, BudgetAllocation } from '@/constants/types'
 import { AllocationEditorModal } from './orcamento/AllocationEditorModal'
+import { AnimatedProgressBar } from '../ui/Motion'
 import { Layout, ThemeColors } from '@/constants/theme'
 
 // ────────────────────────────────────────────────────────────────────────────────
@@ -70,6 +71,7 @@ interface BudgetItem {
   type: 'despesa' | 'transferencia'
   sourceAccountName: string
   targetAccountName?: string   // para transferências
+  overrideKey: string
   autoCategory: BudgetCategory
   category: BudgetCategory // final (auto ou override do usuário)
 }
@@ -123,7 +125,7 @@ function CategoryPickerModal({ visible, item, onClose, onSelect, colors }: Categ
                   },
                 ]}
                 onPress={() => {
-                  onSelect(item.id, cat)
+                  onSelect(item.overrideKey, cat)
                   onClose()
                 }}
                 activeOpacity={0.7}
@@ -153,7 +155,7 @@ function CategoryPickerModal({ visible, item, onClose, onSelect, colors }: Categ
               },
             ]}
             onPress={() => {
-              onSelect(item.id, 'ignorado')
+              onSelect(item.overrideKey, 'ignorado')
               onClose()
             }}
             activeOpacity={0.7}
@@ -309,6 +311,7 @@ export function OrcamentoScreen() {
 
     selectedCalendarTransactions.forEach(tx => {
       if (tx.type !== 'receita') return
+      if (tx.paymentMethod === 'credito' && tx.description === 'Pagamento Antecipado') return
       if (tx.paid) paid += tx.amount
       else pending += tx.amount
     })
@@ -332,8 +335,12 @@ export function OrcamentoScreen() {
 
     for (const tx of candidates.values()) {
       if (tx.type === 'receita') continue
-      // Ignora lançamento de pagamento de fatura para não duplicar com as compras no cartão
-      if (tx.description?.startsWith('Pagamento Fatura')) continue
+      // Ignora lançamento de pagamento/antecipação de fatura para não duplicar com as compras no cartão
+      if (
+        tx.description?.startsWith('Pagamento Fatura') ||
+        tx.description?.startsWith('Antecipação -') ||
+        tx.description?.startsWith('Antecipação Fatura -')
+      ) continue
 
       const sourceAcc = accountsById.get(tx.accountId)
       const sourceAccountName = sourceAcc?.name ?? 'Conta'
@@ -379,6 +386,7 @@ export function OrcamentoScreen() {
 
           items.push({
             id: tx.id,
+            overrideKey: itemKey,
             description: tx.description,
             amount: tx.amount,
             origin,
@@ -436,6 +444,7 @@ export function OrcamentoScreen() {
 
           items.push({
             id: tx.id,
+            overrideKey: itemKey,
             description: tx.description,
             amount: tx.amount,
             origin,
@@ -509,7 +518,7 @@ export function OrcamentoScreen() {
           <BudgetItemRow
             item={item}
             colors={colors}
-            isOverridden={Boolean(recurringOverrides[item.id])}
+            isOverridden={Boolean(recurringOverrides[item.overrideKey] ?? recurringOverrides[item.id])}
             onEdit={setPickerItem}
           />
         )}
@@ -657,12 +666,13 @@ export function OrcamentoScreen() {
               <View style={styles.allocCenter}>
                 <Text style={[styles.allocLabel, { color: colors.foreground }]}>{meta.label}</Text>
                 {/* Mini barra de progresso */}
-                <View style={[styles.miniBar, { backgroundColor: colors.muted }]}>
-                  <View style={[styles.miniBarFill, {
-                    backgroundColor: meta.color,
-                    width: `${Math.min(actual / Math.max(theoretical, 1) * 100, 100)}%` as any,
-                  }]} />
-                </View>
+                <AnimatedProgressBar
+                  progress={Math.min((actual / Math.max(theoretical, 1)) * 100, 100)}
+                  color={meta.color}
+                  trackColor={colors.muted}
+                  height={6}
+                  borderRadius={3}
+                />
               </View>
               <View style={styles.allocRight}>
                 <Text style={[styles.allocPct, { color: meta.color }]}>
