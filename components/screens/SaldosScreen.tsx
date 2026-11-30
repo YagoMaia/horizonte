@@ -438,9 +438,11 @@ function SaldosScreenContent({
         <View pointerEvents="none" accessible={false} style={[styles.horizonDisc, { borderColor: colors.heroSurface }]} />
         <View style={styles.balanceTop}>
         <Text style={[styles.balanceLabel, { color: colors.heroMuted }]}>
-          Saldo Total {activeAccountsConfigured ? '(Contas do Horizonte)' : ''}
+          Saldo Total {activeAccountsConfigured ? '· Contas do Horizonte' : ''}
         </Text>
-        <Ionicons name="sunny-outline" size={22} color={colors.heroAccent} />
+        <Text style={[styles.heroMonthBadge, { color: colors.heroAccent }]}>
+          {MONTHS[currentDate.getMonth()].slice(0, 3)} {currentDate.getFullYear()}
+        </Text>
         </View>
         <Text style={[styles.balanceValue, { color: colors.heroForeground }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(customTotalBalance)}</Text>
         <View style={styles.balanceRow}>
@@ -449,7 +451,7 @@ function SaldosScreenContent({
               <Ionicons name='arrow-down-outline' size={14} color={colors.heroAccent} />
               <Text style={[styles.balanceLabel, { color: colors.heroMuted }]}>Entradas do mês</Text>
             </View>
-            <Text style={[styles.balanceStatText, { color: colors.heroForeground }]}>{formatCurrency(currentMonthStats.income)}</Text>
+            <Text style={[styles.balanceStatText, { color: '#91CDA6' }]}>+{formatCurrency(currentMonthStats.income)}</Text>
           </View>
           <View style={styles.balanceDivider} />
           <View style={styles.balanceStat}>
@@ -525,17 +527,20 @@ function SaldosScreenContent({
                   { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
               >
-                <View
-                  style={[
-                    styles.accountIcon,
-                    { backgroundColor: acc.color + '15' },
-                  ]}
-                >
-                  <Ionicons
-                    name={acc.icon as any}
-                    size={18}
-                    color={acc.color}
-                  />
+                <View style={styles.accountCardTop}>
+                  <View
+                    style={[
+                      styles.accountIcon,
+                      { backgroundColor: acc.color + '15' },
+                    ]}
+                  >
+                    <Ionicons
+                      name={acc.icon as any}
+                      size={18}
+                      color={acc.color}
+                    />
+                  </View>
+                  <View style={[styles.accountColorDot, { backgroundColor: acc.color }]} />
                 </View>
                 <View style={styles.accountTextContainer}>
                   <Text
@@ -550,21 +555,25 @@ function SaldosScreenContent({
                   <Text
                     style={[
                       styles.accountBalance,
-                      { color: colors.foreground },
+                      {
+                        color: isCreditCard && currentInvoice > 0
+                          ? colors.destructive
+                          : colors.foreground,
+                      },
                     ]}
                   >
                     {formatCurrency(mainDisplayValue)}
                   </Text>
 
-                  {/* Adiciona um identificador visual discreto apenas para cartões */}
                   {isCreditCard && (
                     <Text
                       style={[
                         styles.secondaryText,
-                        { color: colors.mutedForeground, fontSize: 10 }
+                        { color: colors.mutedForeground, fontSize: 10 },
                       ]}
+                      numberOfLines={1}
                     >
-                      Fatura atual
+                      {acc.dueDay ? `Fatura atual · vence dia ${acc.dueDay}` : 'Fatura atual'}
                     </Text>
                   )}
                 </View>
@@ -1020,6 +1029,7 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 32 },
   balanceCard: { borderRadius: 28, padding: 24, gap: 8, overflow: 'hidden' },
   balanceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  heroMonthBadge: { fontSize: 11, fontWeight: '600' },
   horizonDisc: { position: 'absolute', width: 210, height: 210, borderRadius: 105, borderWidth: 28, right: -70, top: -80 },
   balanceStatLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
   balanceLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 13, fontWeight: '500' },
@@ -1050,10 +1060,12 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.4 },
   accountsRow: { flexDirection: 'row', gap: 12 },
   accountCard: { width: 164, borderRadius: 22, padding: 18, borderWidth: 1, minHeight: 130 },
-  accountIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  accountTextContainer: { gap: 2 },
-  accountName: { fontSize: 12, fontWeight: '500' },
-  accountBalance: { fontSize: 16, fontWeight: '700' },
+  accountCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  accountColorDot: { width: 8, height: 8, borderRadius: 4 },
+  accountIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  accountTextContainer: { gap: 3 },
+  accountName: { fontSize: 12, fontWeight: '600' },
+  accountBalance: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   secondaryText: { fontSize: 10, marginTop: 2 },
   txItem: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   txItemFirst: { borderTopLeftRadius: 20, borderTopRightRadius: 20 },
@@ -1062,7 +1074,7 @@ const styles = StyleSheet.create({
   txInfo: { flex: 1 },
   txDesc: { fontSize: 14, fontWeight: '600' },
   txMetaText: { fontSize: 12 },
-  txAmount: { fontSize: 14, fontWeight: '700' },
+  txAmount: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   emptyState: { alignItems: 'center', padding: 40, gap: 8, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, marginTop: 20 },
   emptyText: { fontSize: 14, textAlign: 'center' },
   modalOverlayBottom: {

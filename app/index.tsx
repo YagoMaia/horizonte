@@ -9,6 +9,7 @@ import {
 import Animated, { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
+import Svg, { Path } from 'react-native-svg'
 import { useTheme } from '@/hooks/useTheme'
 import { useStoreContext } from '@/context/StoreContext'
 import { TabType, Account, SavingsGoal } from '@/constants/types'
@@ -252,8 +253,12 @@ export default function HomePage() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={[styles.header, { backgroundColor: colors.background }]}>
         <View style={styles.headerLeft}>
-          <View style={[styles.logo, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.logoText, { color: colors.primaryForeground }]}>H</Text>
+          <View style={[styles.logo, { backgroundColor: colors.primary }]} accessible={false}>
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+              <Path d="M4 16H20" stroke={colors.primaryForeground} strokeWidth={2.2} strokeLinecap="round" />
+              <Path d="M7.5 16A4.5 4.5 0 0 1 16.5 16" stroke={colors.heroAccent} strokeWidth={2.2} strokeLinecap="round" />
+              <Path d="M12 6.5V8.5M6.8 9.2L8.3 10.7M17.2 9.2L15.7 10.7" stroke={colors.primaryForeground} strokeWidth={1.8} strokeLinecap="round" />
+            </Svg>
           </View>
           <View>
             <Text style={[styles.logoName, { color: colors.foreground }]}>horizonte</Text>
