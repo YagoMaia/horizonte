@@ -522,10 +522,16 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={[styles.txDesc, { color: colors.foreground }]} numberOfLines={1}>{tx.description}</Text>
             {tx.paid && <Ionicons name='checkmark-circle' size={14} color={colors.success} />}
-            {tx.totalInstallments && tx.totalInstallments > 1 && (
-              <View style={[styles.installmentBadge, { backgroundColor: colors.primary + '20' }]}>
+            {tx.totalInstallments && tx.totalInstallments > 1 ? (
+              <View style={[styles.installmentBadge, { backgroundColor: colors.primarySoft }]}>
                 <Text style={[styles.installmentBadgeText, { color: colors.primaryText }]}>
                   {tx.installmentNumber}/{tx.totalInstallments}x
+                </Text>
+              </View>
+            ) : (
+              <View style={[styles.installmentBadge, { backgroundColor: colors.secondary }]}>
+                <Text style={[styles.installmentBadgeText, { color: colors.mutedForeground }]}>
+                  À vista
                 </Text>
               </View>
             )}
@@ -620,12 +626,16 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
                 </View>
 
                 <View style={styles.cardBody}>
-                  <Text style={styles.cardLabel}>Valor total da fatura</Text>
+                  <Text style={styles.cardLabel}>
+                    {!isAll && selectedCard.dueDay
+                      ? `${MONTH_NAMES[targetMonth]} ${targetYear} · vence dia ${selectedCard.dueDay}`
+                      : 'Valor total da fatura'}
+                  </Text>
                   <Text style={styles.cardAmount}>{formatCurrency(totalInvoice)}</Text>
 
                   <View style={styles.limitContainer}>
                     <View style={styles.limitBarBackground}>
-                      <View style={[styles.limitBarFill, { width: `${limitUsagePercent}%`, backgroundColor: colors.warning }]} />
+                      <View style={[styles.limitBarFill, { width: `${limitUsagePercent}%`, backgroundColor: colors.heroAccent }]} />
                     </View>
                     <View style={styles.limitInfo}>
                       <View>
@@ -1202,12 +1212,12 @@ const styles = StyleSheet.create({
   cardBrand: { color: '#FFF', fontSize: 13, fontWeight: '900', letterSpacing: 2 },
   cardBody: { marginTop: 12 },
   cardLabel: { color: '#FFF', fontSize: 13, opacity: 0.8, marginBottom: 2 },
-  cardAmount: { color: '#FFF', fontSize: 36, fontWeight: '800', letterSpacing: -1 },
+  cardAmount: { color: '#FFF', fontSize: 34, fontWeight: '800', letterSpacing: -1, fontVariant: ['tabular-nums'] },
   limitContainer: { marginTop: 24, gap: 6 },
   limitBarBackground: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
   limitBarFill: { height: '100%' },
   limitInfo: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-  limitValue: { color: '#FFF', fontSize: 12, fontWeight: '700' },
+  limitValue: { color: '#FFF', fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   limitLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 10, fontWeight: '500', marginTop: 2 },
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 16 },
   chip: { width: 42, height: 28, backgroundColor: '#cca633', borderRadius: 6, opacity: 0.9 },
@@ -1219,7 +1229,7 @@ const styles = StyleSheet.create({
   timelineItem: { alignItems: 'center', padding: 12, borderRadius: 12, minWidth: 88, gap: 4, position: 'relative' },
   timelineMonth: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
   timelineEmoji: { fontSize: 18 },
-  timelineAmount: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
+  timelineAmount: { fontSize: 11, fontWeight: '600', textAlign: 'center', fontVariant: ['tabular-nums'] },
   timelinePendingDot: { position: 'absolute', top: 8, right: 8, width: 6, height: 6, borderRadius: 3 },
   // Action buttons
   actionButtonsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -1242,7 +1252,7 @@ const styles = StyleSheet.create({
   txInfo: { flex: 1, gap: 4 },
   txDesc: { fontSize: 15, fontWeight: '500' },
   txDate: { fontSize: 12 },
-  txAmount: { fontSize: 15, fontWeight: '700' },
+  txAmount: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   txIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   installmentBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
   installmentBadgeText: { fontSize: 10, fontWeight: '700' },

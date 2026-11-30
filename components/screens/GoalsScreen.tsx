@@ -118,6 +118,28 @@ export function GoalsScreen({ onGoalPress, goals, loading, error, createGoal, re
           <AppButton label="Nova Meta" icon="add" onPress={() => setFormModalVisible(true)} />
         </View>
 
+        {/* Consolidated Hero summary */}
+        {(() => {
+          const totalAccumulated = sortedGoals.reduce((sum, g) => sum + g.accumulatedAmount, 0);
+          const totalTarget = sortedGoals.reduce((sum, g) => sum + g.targetAmount, 0);
+          const combinedPct = totalTarget > 0 ? Math.min(100, (totalAccumulated / totalTarget) * 100) : 0;
+          return (
+            <View style={[styles.summaryHero, { backgroundColor: colors.hero }]}>
+              <Text style={[styles.summaryHeroLabel, { color: colors.heroMuted }]}>
+                Total acumulado em {sortedGoals.length} {sortedGoals.length === 1 ? 'meta ativa' : 'metas ativas'}
+              </Text>
+              <Text style={[styles.summaryHeroValue, { color: colors.heroForeground }]}>
+                {formatCurrency(totalAccumulated)}
+              </Text>
+              {totalTarget > 0 && (
+                <Text style={styles.summaryHeroSub}>
+                  {combinedPct.toFixed(1).replace('.', ',')}% da meta combinada de {formatCurrency(totalTarget)}
+                </Text>
+              )}
+            </View>
+          );
+        })()}
+
         {/* Goal cards */}
         <View style={styles.goalsList}>
           {sortedGoals.map((goal) => {
@@ -308,13 +330,35 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     gap: 4,
   },
+  summaryHero: {
+    borderRadius: 22,
+    padding: 18,
+    gap: 6,
+  },
+  summaryHeroLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  summaryHeroValue: {
+    fontSize: 28,
+    fontWeight: '700',
+    letterSpacing: -0.9,
+    fontVariant: ['tabular-nums'],
+  },
+  summaryHeroSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#91CDA6',
+  },
   accumulatedAmount: {
     fontSize: 18,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   targetAmount: {
     fontSize: 13,
     fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
   progressBarBg: {
     height: 8,

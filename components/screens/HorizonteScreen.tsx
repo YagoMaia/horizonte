@@ -751,7 +751,7 @@ export function HorizonteScreen() {
             {summaryExpanded && activeGoalIds.length > 0 && activeGoalsBalance > 0 && (
               <Text style={{ fontSize: 11, color: colors.mutedForeground, marginTop: 2 }} numberOfLines={1}>
                 {`inclui ${activeGoalIds.length} meta${activeGoalIds.length > 1 ? 's' : ''} · `}
-                <Text style={{ color: '#388E3C' }}>{formatCurrency(activeGoalsBalance)}</Text>
+                <Text style={{ color: colors.success, fontWeight: '600' }}>{formatCurrency(activeGoalsBalance)}</Text>
               </Text>
             )}
           </View>
@@ -1358,10 +1358,10 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.4,
   },
-  budgetValue: { fontSize: 24, fontWeight: "700", letterSpacing: -0.6 },
+  budgetValue: { fontSize: 24, fontWeight: "700", letterSpacing: -0.6, fontVariant: ["tabular-nums"] },
   budgetRight: { alignItems: "flex-end", justifyContent: "center", gap: 2 },
   dailyLabel: { fontSize: 10, fontWeight: "500", textTransform: "uppercase" },
-  dailyValue: { fontSize: 15, fontWeight: "700" },
+  dailyValue: { fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] },
   setBudgetBtn: {
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -1385,7 +1385,7 @@ const styles = StyleSheet.create({
   },
   summaryItem: { flex: 1, alignItems: "center", justifyContent: "center", gap: 1, paddingHorizontal: 2 },
   summaryLabel: { fontSize: 10, fontWeight: "500", textTransform: "uppercase" },
-  summaryValue: { fontSize: 14, fontWeight: "700" },
+  summaryValue: { fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
   summaryDivider: { width: 1, height: 20 },
   todayCallout: {
     flexDirection: "row",

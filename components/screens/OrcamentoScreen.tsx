@@ -822,7 +822,7 @@ const styles = StyleSheet.create({
     width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
   },
   incomeLabel: { fontSize: 13, fontWeight: '500', flexShrink: 1 },
-  incomeValue: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginBottom: 4 },
+  incomeValue: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginBottom: 4, fontVariant: ['tabular-nums'] },
   incomeBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
   incomeBadgeText: { fontSize: 12, fontWeight: '600' },
   incomeBreakdownRow: {
@@ -833,7 +833,7 @@ const styles = StyleSheet.create({
   incomeDot: { width: 6, height: 6, borderRadius: 3 },
   incomeBreakdownText: { fontSize: 12, fontWeight: '500' },
 
-  sectionCard: { borderRadius: 14, borderWidth: 1, padding: 14, marginBottom: 14 },
+  sectionCard: { borderRadius: 18, borderWidth: 1, padding: 16, marginBottom: 14 },
   sectionCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   sectionCardTitle: { fontSize: 15, fontWeight: '700' },
   editBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -849,9 +849,9 @@ const styles = StyleSheet.create({
   miniBar: { height: 4, borderRadius: 2, overflow: 'hidden' },
   miniBarFill: { height: '100%', borderRadius: 2 },
   allocRight: { alignItems: 'flex-end', minWidth: 90 },
-  allocPct: { fontSize: 13, fontWeight: '700' },
-  allocVal: { fontSize: 13, fontWeight: '500', marginTop: 1 },
-  allocDiff: { fontSize: 11, marginTop: 1 },
+  allocPct: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  allocVal: { fontSize: 13, fontWeight: '500', marginTop: 1, fontVariant: ['tabular-nums'] },
+  allocDiff: { fontSize: 11, marginTop: 1, fontVariant: ['tabular-nums'] },
 
   summaryRow: {
     flexDirection: 'row', alignItems: 'center',
@@ -859,10 +859,10 @@ const styles = StyleSheet.create({
   },
   summaryIcon: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   summaryLabel: { flex: 1, fontSize: 13, fontWeight: '500' },
-  summaryValue: { fontSize: 14, fontWeight: '700' },
+  summaryValue: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   summaryTotalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 12, borderTopWidth: 1, marginTop: 4 },
   summaryTotalLabel: { fontSize: 14, fontWeight: '700' },
-  summaryTotalValue: { fontSize: 16, fontWeight: '800' },
+  summaryTotalValue: { fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
 
   listHeader: { marginBottom: 10 },
   listSubtitle: { fontSize: 12, marginTop: 2 },
@@ -893,7 +893,7 @@ const styles = StyleSheet.create({
   statusPillText: { fontSize: 10, fontWeight: '600' },
   accountFlow: { fontSize: 11, flexShrink: 1 },
   itemRight: { alignItems: 'flex-end', gap: 5 },
-  itemAmount: { fontSize: 14, fontWeight: '700' },
+  itemAmount: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   catBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 3,
     paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, borderWidth: 1,
