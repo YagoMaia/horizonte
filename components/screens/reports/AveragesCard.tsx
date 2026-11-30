@@ -92,8 +92,8 @@ function AverageRow({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: 18,
+    padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
   title: {
@@ -119,5 +119,6 @@ const styles = StyleSheet.create({
   rowValue: {
     fontSize: 15,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

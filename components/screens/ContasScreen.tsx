@@ -575,7 +575,7 @@ export function ContasScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 32, gap: 20 },
-  totalCard: { borderRadius: 28, padding: 24, gap: 8 },
+  totalCard: { borderRadius: 22, padding: 20, gap: 8 },
   totalLabel: {
     color: 'rgba(255,255,255,0.75)',
     fontSize: 13,
@@ -586,6 +586,7 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontWeight: '700',
     letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
   },
   totalSub: { color: 'rgba(255,255,255,0.6)', fontSize: 12, marginTop: 4 },
   headerRow: {
@@ -607,7 +608,7 @@ const styles = StyleSheet.create({
   accountCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     overflow: 'hidden',
     paddingRight: 14,
@@ -626,7 +627,7 @@ const styles = StyleSheet.create({
   accountName: { fontSize: 15, fontWeight: '600' },
   accountType: { fontSize: 12 },
   accountRight: { alignItems: 'flex-end', gap: 6 },
-  accountBalance: { fontSize: 16, fontWeight: '700' },
+  accountBalance: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   accountActions: { flexDirection: 'row', gap: 14 },
   modal: { flex: 1 },
   modalHeader: {

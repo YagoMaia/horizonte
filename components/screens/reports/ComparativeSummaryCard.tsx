@@ -123,8 +123,8 @@ function ComparisonRow({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: 18,
+    padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
   title: {
@@ -158,6 +158,7 @@ const styles = StyleSheet.create({
   variationText: {
     fontSize: 12,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   valuesRow: {
     flexDirection: 'row',
@@ -173,5 +174,6 @@ const styles = StyleSheet.create({
   valueAmount: {
     fontSize: 15,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

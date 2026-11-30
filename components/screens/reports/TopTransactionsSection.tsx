@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   card: {
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 16,
   },
@@ -151,5 +151,6 @@ const styles = StyleSheet.create({
   txAmount: {
     fontSize: 14,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

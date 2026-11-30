@@ -98,7 +98,7 @@ export function ViagensScreen({ trips, createTrip, updateTrip, onTripPress, edit
                   }
                 ]} 
               />
-              <Text style={styles.progressPercent}>{percentage}%</Text>
+              <Text style={[styles.progressPercent, { color: progress >= 0.55 ? '#FFF' : colors.foreground }]}>{percentage}%</Text>
             </View>
             
             <View style={styles.budgetRow}>
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   },
   tripCard: {
     padding: 16,
-    borderRadius: 24,
+    borderRadius: 18,
     borderWidth: 1,
   },
   cardHeader: {
@@ -224,6 +224,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 6,
     fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
   budgetRow: {
     flexDirection: 'row',
@@ -234,10 +235,12 @@ const styles = StyleSheet.create({
   spentText: {
     fontWeight: '700',
     fontSize: 14,
+    fontVariant: ['tabular-nums'],
   },
   remainingText: {
     fontSize: 14,
     fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
   progressBar: {
     height: 16,
@@ -256,7 +259,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 10,
     fontWeight: '700',
-    color: '#000', // could be better contrasted
+    fontVariant: ['tabular-nums'],
     zIndex: 1,
   },
   emptyScroll: { padding: 20, paddingTop: 0, paddingBottom: 32 },
@@ -265,7 +268,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-    borderRadius: 28,
+    borderRadius: 22,
     borderWidth: 1,
   },
   emptyIllustration: {

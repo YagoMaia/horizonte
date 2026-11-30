@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     marginHorizontal: 20,
-    borderRadius: 16,
+    borderRadius: 18,
     overflow: 'hidden',
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -352,18 +352,18 @@ const vStyles = StyleSheet.create({
   segBtnText: { fontSize: 13, fontWeight: '600' },
   periodNav: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 12, paddingVertical: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12, paddingVertical: 12, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth,
   },
   periodTitle: { fontSize: 16, fontWeight: '700' },
   navBtn: { padding: 4 },
   sectionTitle: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', marginLeft: 4 },
-  statsContainer: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  statsContainer: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   statRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, alignItems: 'center' },
   borderTop: { borderTopWidth: StyleSheet.hairlineWidth },
   statLabel: { fontSize: 15, fontWeight: '600' },
   iconRow: { flexDirection: 'row', gap: 4, marginTop: 4 },
   statRight: { alignItems: 'flex-end' },
-  statValue: { fontSize: 16, fontWeight: '700' },
+  statValue: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   statStatus: { fontSize: 12, marginTop: 2 },
 })
 

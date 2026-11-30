@@ -244,26 +244,26 @@ const styles = StyleSheet.create({
   segBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
   segBtnText: { fontSize: 13, fontWeight: '600' },
 
-  periodNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
+  periodNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 12, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
   periodTitle: { fontSize: 16, fontWeight: '700' },
   navBtn: { padding: 4 },
 
   sectionTitle: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', marginLeft: 4 },
   sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: 4, marginBottom: 8 },
-  sectionTotal: { fontSize: 16, fontWeight: '700' },
+  sectionTotal: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
 
-  statsContainer: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  statsContainer: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   statRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, alignItems: 'center' },
   borderTop: { borderTopWidth: StyleSheet.hairlineWidth },
   statLabel: { fontSize: 15, fontWeight: '600' },
   iconRow: { flexDirection: 'row', gap: 4, marginTop: 4 },
   statRight: { alignItems: 'flex-end' },
-  statValue: { fontSize: 16, fontWeight: '700' },
+  statValue: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   statStatus: { fontSize: 12, marginTop: 2 },
 
   emptyState: { alignItems: 'center', paddingVertical: 48, gap: 12 },
   emptyText: { fontSize: 14 },
 
-  chartCard: { padding: 20, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth },
+  chartCard: { padding: 18, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth },
   stackedBarContainer: { flexDirection: 'row', height: 16, borderRadius: 8, overflow: 'hidden', marginBottom: 24 },
 })

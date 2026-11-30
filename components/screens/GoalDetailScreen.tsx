@@ -570,7 +570,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   infoCard: {
-    borderRadius: 20,
+    borderRadius: 18,
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 16,
@@ -619,6 +619,7 @@ const styles = StyleSheet.create({
   progressPercent: {
     fontSize: 14,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   progressBarBg: {
     height: 10,
@@ -647,6 +648,7 @@ const styles = StyleSheet.create({
   amountValue: {
     fontSize: 14,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   deadlineSection: {
     marginTop: 4,
@@ -698,7 +700,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
   },
   recurrenceIconWrap: {
@@ -727,7 +729,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 32,
     gap: 8,
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
   },
   emptyText: {
@@ -756,7 +758,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 12,
   },
@@ -774,6 +776,7 @@ const styles = StyleSheet.create({
   depositAmount: {
     fontSize: 15,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   depositAmountRow: {
     flexDirection: 'row',

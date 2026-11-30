@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   card: {
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -187,5 +187,6 @@ const styles = StyleSheet.create({
   tooltipValue: {
     fontSize: 12,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 })

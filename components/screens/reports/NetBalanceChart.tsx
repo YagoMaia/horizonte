@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   card: {
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
     overflow: 'hidden',
   },
