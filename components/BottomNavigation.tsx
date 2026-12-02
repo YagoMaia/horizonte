@@ -12,14 +12,19 @@ interface BottomNavigationProps {
   onTabChange: (tab: TabType) => void
   onAddClick: () => void
 }
-type NavigationTab = { id: TabType; label: string; icon: keyof typeof Ionicons.glyphMap }
+type NavigationTab = {
+  id: TabType
+  label: string
+  icon: keyof typeof Ionicons.glyphMap
+  activeIcon: keyof typeof Ionicons.glyphMap
+}
 const LEFT_TABS: NavigationTab[] = [
-  { id: 'saldos', label: 'Início', icon: 'wallet-outline' },
-  { id: 'horizonte', label: 'Horizonte', icon: 'sunny-outline' },
+  { id: 'saldos', label: 'Início', icon: 'wallet-outline', activeIcon: 'wallet' },
+  { id: 'horizonte', label: 'Horizonte', icon: 'sunny-outline', activeIcon: 'sunny' },
 ]
 const RIGHT_TABS: NavigationTab[] = [
-  { id: 'metas', label: 'Metas', icon: 'flag-outline' },
-  { id: 'menu', label: 'Menu', icon: 'grid-outline' },
+  { id: 'metas', label: 'Metas', icon: 'flag-outline', activeIcon: 'flag' },
+  { id: 'menu', label: 'Menu', icon: 'grid-outline', activeIcon: 'grid' },
 ]
 export const BottomNavigation = React.memo(function BottomNavigation({ activeTab, onTabChange, onAddClick }: BottomNavigationProps) {
   const { colors } = useTheme()
@@ -31,7 +36,7 @@ export const BottomNavigation = React.memo(function BottomNavigation({ activeTab
         onPress={() => onTabChange(tab.id)} scaleTo={0.95} haptic="selection"
         accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected }}>
         <View style={[styles.tabIcon, { backgroundColor: selected ? colors.primarySoft : 'transparent' }]}>
-          <Ionicons name={tab.icon} size={22} color={selected ? colors.primaryText : colors.mutedForeground} />
+          <Ionicons name={selected ? tab.activeIcon : tab.icon} size={22} color={selected ? colors.primaryText : colors.mutedForeground} />
         </View>
         <Text style={[styles.tabLabel, { color: selected ? colors.primaryText : colors.mutedForeground,
           fontWeight: selected ? '700' : '500' }]}>{tab.label}</Text>

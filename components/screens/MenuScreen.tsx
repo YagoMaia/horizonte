@@ -42,7 +42,7 @@ function MenuItem({ icon, label, value, onPress, danger, colors }: MenuItemProps
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
     >
-      <View style={[styles.menuIcon, { backgroundColor: danger ? colors.dangerLight : colors.secondary }]}>
+      <View style={[styles.menuIcon, { backgroundColor: danger ? colors.dangerLight : colors.primarySoft }]}>
         <Ionicons
           name={icon as any}
           size={18}
@@ -252,9 +252,9 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
       showsVerticalScrollIndicator={false}
     >
       {/* Profile */}
-      <View style={[styles.profileCard, { backgroundColor: colors.hero, borderColor: colors.hero }]}>
+      <View style={[styles.profileCard, { backgroundColor: colors.hero, borderColor: colors.heroBorder }]}>
         <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-          <Ionicons name="sunny-outline" size={28} color={colors.primaryForeground} />
+          <Ionicons name="sunny" size={26} color={colors.primaryForeground} />
         </View>
         <View>
           <Text style={[styles.profileName, { color: colors.heroForeground }]}>Um passo de cada vez.</Text>
@@ -316,7 +316,7 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
           </View>
         ))}
         <View style={[styles.menuItem, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
-          <View style={[styles.menuIcon, { backgroundColor: colors.primary + '20' }]}>
+          <View style={[styles.menuIcon, { backgroundColor: colors.primarySoft }]}>
             <Ionicons name="wallet" size={18} color={colors.primaryText} />
           </View>
           <Text style={[styles.menuLabel, { color: colors.foreground, fontWeight: '600' }]}>Total</Text>
@@ -364,8 +364,8 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>CONFIGURAÇÕES</Text>
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <MenuItem 
-          icon="moon-outline" 
-          label="Tema escuro" 
+          icon="contrast-outline"
+          label="Aparência" 
           value={themeModeLabel} 
           onPress={() => setThemeModalVisible(true)}
           colors={colors} 
@@ -478,7 +478,7 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
             ].map(option => (
               <TouchableOpacity
                 key={option.id}
-                style={[styles.modalOption, themeMode === option.id && { backgroundColor: colors.primary + '15' }]}
+                style={[styles.modalOption, themeMode === option.id && { backgroundColor: colors.primarySoft }]}
                 onPress={() => { setThemeMode(option.id as any); setThemeModalVisible(false) }}
               >
                 <Text style={{ color: themeMode === option.id ? colors.primaryText : colors.foreground, fontSize: 16, fontWeight: themeMode === option.id ? '600' : '400' }}>

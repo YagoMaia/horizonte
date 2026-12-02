@@ -9,7 +9,6 @@ import {
 import Animated, { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
-import Svg, { Path } from 'react-native-svg'
 import { useTheme } from '@/hooks/useTheme'
 import { useStoreContext } from '@/context/StoreContext'
 import { TabType, Account, SavingsGoal } from '@/constants/types'
@@ -254,11 +253,7 @@ export default function HomePage() {
       <View style={[styles.header, { backgroundColor: colors.background }]}>
         <View style={styles.headerLeft}>
           <View style={[styles.logo, { backgroundColor: colors.primary }]} accessible={false}>
-            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-              <Path d="M4 16H20" stroke={colors.primaryForeground} strokeWidth={2.2} strokeLinecap="round" />
-              <Path d="M7.5 16A4.5 4.5 0 0 1 16.5 16" stroke={colors.heroAccent} strokeWidth={2.2} strokeLinecap="round" />
-              <Path d="M12 6.5V8.5M6.8 9.2L8.3 10.7M17.2 9.2L15.7 10.7" stroke={colors.primaryForeground} strokeWidth={1.8} strokeLinecap="round" />
-            </Svg>
+            <Ionicons name="sunny" size={22} color={colors.primaryForeground} />
           </View>
           <View>
             <Text style={[styles.logoName, { color: colors.foreground }]}>horizonte</Text>
@@ -282,7 +277,7 @@ export default function HomePage() {
             }}
           >
             <Ionicons
-              name="wallet-outline"
+              name={activeTab === 'contas' ? 'wallet' : 'wallet-outline'}
               size={20}
               color={activeTab === 'contas' ? colors.primaryText : colors.mutedForeground}
             />
@@ -301,7 +296,7 @@ export default function HomePage() {
             accessibilityLabel={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
           >
             <Ionicons
-              name={isDark ? 'sunny-outline' : 'moon-outline'}
+              name="contrast-outline"
               size={20}
               color={colors.mutedForeground}
             />
@@ -321,9 +316,9 @@ export default function HomePage() {
           exiting={reducedMotion ? undefined : FadeOutDown.duration(MOTION_DURATION.fast)}
           pointerEvents="none"
           accessibilityLiveRegion="polite"
-          style={[styles.exitHint, { backgroundColor: colors.hero }]}
+          style={[styles.exitHint, { backgroundColor: colors.foreground }]}
         >
-          <Text style={[styles.exitHintText, { color: colors.heroForeground }]}>Pressione voltar novamente para sair</Text>
+          <Text style={[styles.exitHintText, { color: colors.background }]}>Pressione voltar novamente para sair</Text>
         </Animated.View>
       )}
 
@@ -411,7 +406,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logoText: { color: '#FFF', fontWeight: '700', fontSize: 16 },
   logoName: { fontSize: 21, fontWeight: '800', letterSpacing: -0.8 },
   tagline: { fontSize: 10, marginTop: 2 },
   headerBtn: {
