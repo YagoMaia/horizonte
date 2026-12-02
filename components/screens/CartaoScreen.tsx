@@ -635,7 +635,7 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
 
                   <View style={styles.limitContainer}>
                     <View style={styles.limitBarBackground}>
-                      <View style={[styles.limitBarFill, { width: `${limitUsagePercent}%`, backgroundColor: colors.heroAccent }]} />
+                      <View style={[styles.limitBarFill, { width: `${limitUsagePercent}%`, backgroundColor: 'rgba(255,255,255,0.92)' }]} />
                     </View>
                     <View style={styles.limitInfo}>
                       <View>
@@ -738,7 +738,7 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
 
               {/* ─── Simulation Button ───────────────────────────────── */}
               <TouchableOpacity
-                style={[styles.simButton, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '40' }]}
+                style={[styles.simButton, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
                 onPress={openSimModal}
               >
                 <Ionicons name="calculator-outline" size={20} color={colors.primaryText} />
@@ -756,7 +756,7 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   {invoiceTransactions.length > 0 && (
                     <TouchableOpacity
-                      style={[styles.exportBtn, { backgroundColor: colors.primary + '15' }]}
+                      style={[styles.exportBtn, { backgroundColor: colors.primarySoft }]}
                       onPress={handleExportCSV}
                     >
                       <Ionicons name="download-outline" size={16} color={colors.primaryText} />
@@ -907,7 +907,7 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
             <View style={[styles.simModalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {/* Header */}
               <View style={styles.simHeader}>
-                <View style={[styles.simIconBg, { backgroundColor: colors.primary + '20' }]}>
+                <View style={[styles.simIconBg, { backgroundColor: colors.primarySoft }]}>
                   <Ionicons name="calculator" size={24} color={colors.primaryText} />
                 </View>
                 <View style={{ flex: 1 }}>

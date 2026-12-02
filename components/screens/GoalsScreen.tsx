@@ -124,7 +124,7 @@ export function GoalsScreen({ onGoalPress, goals, loading, error, createGoal, re
           const totalTarget = sortedGoals.reduce((sum, g) => sum + g.targetAmount, 0);
           const combinedPct = totalTarget > 0 ? Math.min(100, (totalAccumulated / totalTarget) * 100) : 0;
           return (
-            <View style={[styles.summaryHero, { backgroundColor: colors.hero }]}>
+            <View style={[styles.summaryHero, { backgroundColor: colors.hero, borderColor: colors.heroBorder }]}>
               <Text style={[styles.summaryHeroLabel, { color: colors.heroMuted }]}>
                 Total acumulado em {sortedGoals.length} {sortedGoals.length === 1 ? 'meta ativa' : 'metas ativas'}
               </Text>
@@ -132,7 +132,7 @@ export function GoalsScreen({ onGoalPress, goals, loading, error, createGoal, re
                 {formatCurrency(totalAccumulated)}
               </Text>
               {totalTarget > 0 && (
-                <Text style={styles.summaryHeroSub}>
+                <Text style={[styles.summaryHeroSub, { color: colors.heroSuccess }]}>
                   {combinedPct.toFixed(1).replace('.', ',')}% da meta combinada de {formatCurrency(totalTarget)}
                 </Text>
               )}
@@ -332,6 +332,7 @@ const styles = StyleSheet.create({
   },
   summaryHero: {
     borderRadius: 22,
+    borderWidth: 1,
     padding: 18,
     gap: 6,
   },
@@ -348,7 +349,6 @@ const styles = StyleSheet.create({
   summaryHeroSub: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#91CDA6',
   },
   accumulatedAmount: {
     fontSize: 18,

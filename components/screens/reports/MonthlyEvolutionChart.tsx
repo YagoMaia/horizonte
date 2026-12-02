@@ -43,12 +43,12 @@ export function MonthlyEvolutionChart({ monthlyData }: MonthlyEvolutionChartProp
     datasets: [
       {
         data: safeIncome,
-        color: (opacity = 1) => `rgba(56, 142, 60, ${opacity})`, // green
+        color: () => colors.success, // green
         strokeWidth: 2,
       },
       {
         data: safeExpense,
-        color: (opacity = 1) => `rgba(211, 47, 47, ${opacity})`, // red
+        color: () => colors.destructive, // red
         strokeWidth: 2,
       },
     ],

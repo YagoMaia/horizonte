@@ -321,7 +321,7 @@ export function GoalDetailScreen({ goal: initialGoal, onBack, goals, deposits: a
                   </Text>
                 </View>
               ) : remainingDays !== null ? (
-                <View style={[styles.deadlineInfo, { backgroundColor: colors.primary + '15' }]}>
+                <View style={[styles.deadlineInfo, { backgroundColor: colors.primarySoft }]}>
                   <Ionicons name="calendar-outline" size={18} color={colors.primaryText} />
                   <Text style={[styles.deadlineInfoText, { color: colors.primaryText }]}>
                     {remainingDays} {remainingDays === 1 ? 'dia restante' : 'dias restantes'}
@@ -351,7 +351,7 @@ export function GoalDetailScreen({ goal: initialGoal, onBack, goals, deposits: a
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: colors.primary + '15', borderColor: colors.primary }]}
+            style={[styles.actionBtn, { backgroundColor: colors.primarySoft, borderColor: colors.primaryText }]}
             onPress={() => setShowEditModal(true)}
           >
             <Ionicons name="create-outline" size={20} color={colors.primaryText} />

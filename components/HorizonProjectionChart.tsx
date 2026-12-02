@@ -42,7 +42,7 @@ export function HorizonProjectionChart({ days, period, onPeriodChange, onOpenDay
           <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: period === value }}
             onPress={() => onPeriodChange(value)}
             style={[styles.period, { backgroundColor: period === value ? colors.primary : colors.secondary }]}>
-            <Text style={{ color: period === value ? colors.primaryText : colors.foreground }}>{value} dias</Text>
+            <Text style={{ color: period === value ? colors.primaryForeground : colors.foreground, fontWeight: period === value ? '700' : '500' }}>{value} dias</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -58,18 +58,18 @@ export function HorizonProjectionChart({ days, period, onPeriodChange, onOpenDay
               {[high, 0, low].filter((value, index, values) => values.indexOf(value) === index).map(value => (
                 <React.Fragment key={value}>
                   <Line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke={value === 0 ? colors.mutedForeground : colors.border} strokeDasharray="4 4" />
-                  <SvgText x={left - 6} y={y(value) + 4} textAnchor="end" fontSize={10} fill={colors.mutedForeground}>
+                  <SvgText x={left - 6} y={y(value) + 4} textAnchor="end" fontSize={11} fontWeight="600" fill={colors.secondaryForeground}>
                     {new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}
                   </SvgText>
                 </React.Fragment>
               ))}
-              <SvgText x={left} y={10} fontSize={10} fill={colors.mutedForeground}>R$</SvgText>
+              <SvgText x={left} y={11} fontSize={11} fontWeight="600" fill={colors.secondaryForeground}>R$</SvgText>
               <Polyline points={days.map((day, index) => `${x(index)},${y(day.balance)}`).join(' ')} fill="none" stroke="url(#horizonBalance)" strokeWidth={2.5} />
               <Circle cx={x(days.indexOf(minimum))} cy={y(minimum.balance)} r={4} fill={ink(minimum.balance)} />
               <Line x1={x(selectedIndex)} x2={x(selectedIndex)} y1={16} y2={206} stroke={colors.mutedForeground} strokeDasharray="3 3" />
               <Circle cx={x(selectedIndex)} cy={y(selected.balance)} r={5} fill={ink(selected.balance)} stroke={colors.card} strokeWidth={2} />
               {[0, Math.floor((days.length - 1) / 2), days.length - 1].filter((v, i, a) => a.indexOf(v) === i).map(index => (
-                <SvgText key={index} x={x(index)} y={228} textAnchor={index === 0 ? 'start' : index === days.length - 1 ? 'end' : 'middle'} fontSize={10} fill={colors.mutedForeground}>
+                <SvgText key={index} x={x(index)} y={228} textAnchor={index === 0 ? 'start' : index === days.length - 1 ? 'end' : 'middle'} fontSize={11} fontWeight="500" fill={colors.secondaryForeground}>
                   {dateLabel(days[index].fullDate).slice(0, 5)}
                 </SvgText>
               ))}
@@ -89,7 +89,7 @@ export function HorizonProjectionChart({ days, period, onPeriodChange, onOpenDay
             <TouchableOpacity accessibilityRole="button" onPress={() => onOpenDay(selected)} style={styles.detail}>
               <Text style={{ color: colors.foreground }}>{dateLabel(selected.fullDate)}</Text>
               <Text style={[styles.value, { color: ink(selected.balance) }]}>{formatCurrency(selected.balance)}</Text>
-              <Text style={{ color: colors.primary }}>Ver lançamentos</Text>
+              <Text style={{ color: colors.primaryText, fontWeight: '600' }}>Ver lançamentos</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityLabel="Próximo dia" accessibilityRole="button" disabled={selectedIndex === days.length - 1}
               onPress={() => setSelectedDate(days[selectedIndex + 1].fullDate)} style={[styles.arrow, { opacity: selectedIndex === days.length - 1 ? 0.3 : 1 }]}>
@@ -116,9 +116,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   period: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   caption: { fontSize: 12, lineHeight: 18 },
-  card: { borderRadius: 16, borderWidth: 1, padding: 10, gap: 8 },
+  card: { borderRadius: 18, borderWidth: 1, padding: 14, gap: 8 },
   detail: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  value: { fontSize: 17, fontWeight: '700' },
-  summary: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 6 },
+  value: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  summary: { borderRadius: 18, borderWidth: 1, padding: 16, gap: 6 },
 });

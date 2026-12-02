@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Colors } from '@/constants/theme';
+import { Colors, contrastRatio } from '@/constants/theme';
 import { HorizonProjectionChart } from '@/components/HorizonProjectionChart';
 
 jest.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ colors: Colors.light }) }));
@@ -34,4 +34,15 @@ test('renders zero balances and recovers selection after changing the period dat
   expect(props.onOpenDay).toHaveBeenCalledWith(next);
   result.rerender(<HorizonProjectionChart {...props} days={[]} />);
   expect(screen.getByText('Sem dados para este período.')).toBeTruthy();
+});
+
+test('uses high-contrast primaryForeground on active period button and primaryText on action link in light mode', () => {
+  const days = [{ fullDate: new Date(2026, 11, 31).toISOString(), balance: 250 }];
+  render(<HorizonProjectionChart days={days} period={30} onPeriodChange={jest.fn()} onOpenDay={jest.fn()} />);
+  const activeLabel = screen.getByText('30 dias');
+  expect(activeLabel.props.style.color).toBe(Colors.light.primaryForeground);
+  expect(contrastRatio(activeLabel.props.style.color, Colors.light.primary)).toBeGreaterThanOrEqual(4.5);
+  const openLink = screen.getByText('Ver lançamentos');
+  expect(openLink.props.style.color).toBe(Colors.light.primaryText);
+  expect(contrastRatio(openLink.props.style.color, Colors.light.card)).toBeGreaterThanOrEqual(4.5);
 });

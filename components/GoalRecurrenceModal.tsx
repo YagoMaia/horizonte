@@ -182,7 +182,7 @@ export function GoalRecurrenceModal({
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <View style={[styles.headerIcon, { backgroundColor: colors.primary + '20' }]}>
+              <View style={[styles.headerIcon, { backgroundColor: colors.primarySoft }]}>
                 <Ionicons name="repeat" size={18} color={colors.primaryText} />
               </View>
               <View>
@@ -202,7 +202,7 @@ export function GoalRecurrenceModal({
           <ScrollView showsVerticalScrollIndicator={false}>
             {/* Active recurrence summary */}
             {isEditing && existingRecurrence && (
-              <View style={[styles.activeBanner, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30' }]}>
+              <View style={[styles.activeBanner, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
                 <Ionicons name="checkmark-circle" size={18} color={colors.primaryText} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.activeBannerTitle, { color: colors.primaryText }]}>

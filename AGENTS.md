@@ -75,7 +75,7 @@ Aplicar a skill `dev-standards` para:
 ## Design, UI e padrões de interação
 
 - Paleta e contraste: usar `constants/theme.ts` (`getThemeColors`, `Colors`, `Layout`) e `hooks/useTheme.ts` (`context/ThemeContext.tsx`).
-  - Light padrão: `#F7F4EF` background, `#FFFFFF` card, `#E64A19` primary, `#302823` hero.
+  - Light padrão: `#F7F4EF` background, `#FFFFFF` card, `#E64A19` primary, `#FFF8F2` hero (adaptativo).
   - Dark padrão: `#171513` background, `#24211E` card, `#FF7043` primary, `#332920` hero.
   - Usar `colors.primaryText` (garantia de contraste WCAG >= 4.5) para textos e ícones sobre superfícies claras/escuras.
 - Reaproveitar primitivos de `components/ui/` (`AppButton`, `AppModal`, `FeedbackBanner`, `FormField`, `Motion`, `ScreenState`, `SurfaceCard`).

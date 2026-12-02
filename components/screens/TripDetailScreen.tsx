@@ -89,7 +89,7 @@ export function TripDetailScreen({ trip, onBack, onEdit, onDelete, onAddTransact
           {trip.budget && (
             <View style={[styles.progressBarWrapper, { backgroundColor: colors.border }]}>
               <View style={[styles.progressBarFill, { width: `${progress * 100}%`, backgroundColor: isOverBudget ? colors.destructive : trip.color }]} />
-              <Text style={styles.progressPercent}>{Math.round(progress * 100)}%</Text>
+              <Text style={[styles.progressPercent, { color: progress >= 0.55 ? '#FFF' : colors.foreground }]}>{Math.round(progress * 100)}%</Text>
             </View>
           )}
           <View style={styles.metricsRow}>
@@ -213,7 +213,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 10,
     fontWeight: '700',
-    color: '#FFF',
     fontVariant: ['tabular-nums'],
     zIndex: 1,
   },

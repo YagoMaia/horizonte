@@ -199,7 +199,7 @@ export function ContasScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.totalCard, { backgroundColor: colors.hero }]}>
+        <View style={[styles.totalCard, { backgroundColor: colors.hero, borderColor: colors.heroBorder }]}>
           <Text style={[styles.totalLabel, { color: colors.heroMuted }]}>Patrimônio Total</Text>
           <Text style={[styles.totalValue, { color: colors.heroForeground }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(totalBalance)}</Text>
           <Text style={[styles.totalSub, { color: colors.heroMuted }]}>
@@ -575,20 +575,18 @@ export function ContasScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 32, gap: 20 },
-  totalCard: { borderRadius: 22, padding: 20, gap: 8 },
+  totalCard: { borderRadius: 22, borderWidth: 1, padding: 20, gap: 8 },
   totalLabel: {
-    color: 'rgba(255,255,255,0.75)',
     fontSize: 13,
     fontWeight: '500',
   },
   totalValue: {
-    color: '#FFF',
     fontSize: 34,
     fontWeight: '700',
     letterSpacing: -1,
     fontVariant: ['tabular-nums'],
   },
-  totalSub: { color: 'rgba(255,255,255,0.6)', fontSize: 12, marginTop: 4 },
+  totalSub: { fontSize: 12, marginTop: 4 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -434,7 +434,7 @@ function SaldosScreenContent({
   const listHeader = useMemo(() => (
     <View style={{ gap: 16, paddingBottom: 8 }}>
       {/* 1. CARD DE SALDO TOTAL */}
-      <View style={[styles.balanceCard, { backgroundColor: colors.hero }]}>
+      <View style={[styles.balanceCard, { backgroundColor: colors.hero, borderColor: colors.heroBorder }]}>
         <View pointerEvents="none" accessible={false} style={[styles.horizonDisc, { borderColor: colors.heroSurface }]} />
         <View style={styles.balanceTop}>
         <Text style={[styles.balanceLabel, { color: colors.heroMuted }]}>
@@ -445,15 +445,15 @@ function SaldosScreenContent({
         </Text>
         </View>
         <Text style={[styles.balanceValue, { color: colors.heroForeground }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(customTotalBalance)}</Text>
-        <View style={styles.balanceRow}>
+        <View style={[styles.balanceRow, { borderTopColor: colors.heroBorder }]}>
           <View style={styles.balanceStat}>
             <View style={styles.balanceStatLabel}>
               <Ionicons name='arrow-down-outline' size={14} color={colors.heroAccent} />
               <Text style={[styles.balanceLabel, { color: colors.heroMuted }]}>Entradas do mês</Text>
             </View>
-            <Text style={[styles.balanceStatText, { color: '#91CDA6' }]}>+{formatCurrency(currentMonthStats.income)}</Text>
+            <Text style={[styles.balanceStatText, { color: colors.heroSuccess }]}>+{formatCurrency(currentMonthStats.income)}</Text>
           </View>
-          <View style={styles.balanceDivider} />
+          <View style={[styles.balanceDivider, { backgroundColor: colors.heroBorder }]} />
           <View style={styles.balanceStat}>
             <View style={styles.balanceStatLabel}>
               <Ionicons name='arrow-up-outline' size={14} color={colors.heroAccent} />
@@ -616,7 +616,7 @@ function SaldosScreenContent({
         {filterPaymentMethod !== 'todas' && (
           <TouchableOpacity
             onPress={() => setIsFilterModalOpen(true)}
-            style={[styles.activeFilterPill, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '40' }]}
+            style={[styles.activeFilterPill, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
           >
             <Ionicons name="card-outline" size={12} color={colors.primaryText} />
             <Text style={[styles.activeFilterPillText, { color: colors.primaryText }]}>
@@ -628,7 +628,7 @@ function SaldosScreenContent({
         {filterType !== 'todas' && (
           <TouchableOpacity
             onPress={() => setIsFilterModalOpen(true)}
-            style={[styles.activeFilterPill, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '40' }]}
+            style={[styles.activeFilterPill, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
           >
             <Text style={[styles.activeFilterPillText, { color: colors.primaryText }]}>
               {filterType.charAt(0).toUpperCase() + filterType.slice(1)}
@@ -1007,7 +1007,7 @@ function SaldosScreenContent({
               style={[styles.exportOption, { borderColor: colors.border }]}
               onPress={exportAsJson}
             >
-              <View style={[styles.exportOptionIcon, { backgroundColor: colors.primary + '15' }]}>
+              <View style={[styles.exportOptionIcon, { backgroundColor: colors.primarySoft }]}>
                 <Ionicons name="code-slash-outline" size={22} color={colors.primaryText} />
               </View>
               <View style={{ flex: 1 }}>
@@ -1027,17 +1027,17 @@ function SaldosScreenContent({
 const styles = StyleSheet.create({
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   content: { padding: 20, paddingBottom: 32 },
-  balanceCard: { borderRadius: 28, padding: 24, gap: 8, overflow: 'hidden' },
+  balanceCard: { borderRadius: 22, padding: 22, gap: 8, overflow: 'hidden', borderWidth: 1 },
   balanceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   heroMonthBadge: { fontSize: 11, fontWeight: '600' },
   horizonDisc: { position: 'absolute', width: 210, height: 210, borderRadius: 105, borderWidth: 28, right: -70, top: -80 },
   balanceStatLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
-  balanceLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 13, fontWeight: '500' },
+  balanceLabel: { fontSize: 13, fontWeight: '500' },
   balanceValue: { fontSize: 40, fontWeight: '700', letterSpacing: -1.5, fontVariant: ['tabular-nums'] },
-  balanceRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 16, gap: 16, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.16)', paddingTop: 18 },
+  balanceRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 16, gap: 16, borderTopWidth: 1, paddingTop: 18 },
   balanceStat: { flex: 1, gap: 8 },
   balanceStatText: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  balanceDivider: { width: 1, alignSelf: 'stretch', backgroundColor: 'rgba(255,255,255,0.16)' },
+  balanceDivider: { width: 1, alignSelf: 'stretch' },
 
   // Estilo do Navegador de Data
   dateNavigator: {

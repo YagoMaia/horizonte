@@ -554,7 +554,7 @@ export function OrcamentoScreen() {
         >
           <Text style={[styles.monthNavLabel, { color: colors.foreground }]}>{monthLabel}</Text>
           {isCurrentMonth && (
-            <View style={[styles.currentMonthBadge, { backgroundColor: colors.primary + '20' }]}>
+            <View style={[styles.currentMonthBadge, { backgroundColor: colors.primarySoft }]}>
               <Text style={[styles.currentMonthBadgeText, { color: colors.primaryText }]}>Mês atual</Text>
             </View>
           )}

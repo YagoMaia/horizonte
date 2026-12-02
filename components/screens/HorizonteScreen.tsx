@@ -418,7 +418,7 @@ export function HorizonteScreen() {
 
   const renderDayItem = useCallback(({ item: d, index: idx }: { item: any; index: number }) => {
     const rowBg = d.isToday
-      ? colors.primary + "10"
+      ? colors.primarySoft
       : idx % 2 === 0
         ? colors.card
         : colors.background;
@@ -778,7 +778,7 @@ export function HorizonteScreen() {
                 <Text
                   style={[
                     styles.setBudgetBtnText,
-                    { color: colors.primary },
+                    { color: colors.primaryText },
                   ]}
                 >
                   Definir Meta
@@ -1012,7 +1012,7 @@ export function HorizonteScreen() {
                         styles.accountOption,
                         {
                           backgroundColor: isActive
-                            ? colors.primary + "15"
+                            ? colors.primarySoft
                             : colors.background,
                           borderColor: isActive
                             ? colors.primary
@@ -1064,7 +1064,7 @@ export function HorizonteScreen() {
                         ]}
                       >
                         {isActive && (
-                          <Ionicons name="checkmark" size={14} color="#FFF" />
+                          <Ionicons name="checkmark" size={14} color={colors.primaryForeground} />
                         )}
                       </View>
                     </TouchableOpacity>
