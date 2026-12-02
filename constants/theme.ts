@@ -13,8 +13,8 @@ export const baseColors = {
     info: '#245F93', infoLight: '#E6EFF7',
     categoryInvestment: '#28734F', categoryFixed: '#245F93',
     categoryVariable: '#97530A', categoryOther: '#71459C', chartBalance: '#6D3FA0',
-    hero: '#302823', heroForeground: '#FFF9F3', heroMuted: '#D6C8BC',
-    heroAccent: '#FFB38A', heroSurface: '#473A31',
+    hero: '#FFF8F2', heroForeground: '#292520', heroMuted: '#6A5E54',
+    heroAccent: '#B83B14', heroSuccess: '#1F6E47', heroBorder: '#EBD9CB', heroSurface: '#F3E3D5',
   },
   dark: {
     background: '#171513', foreground: '#F8F1E9',
@@ -30,7 +30,7 @@ export const baseColors = {
     categoryInvestment: '#91CDA6', categoryFixed: '#8FC4F4',
     categoryVariable: '#F2BF78', categoryOther: '#D1B4EF', chartBalance: '#D1B4EF',
     hero: '#332920', heroForeground: '#FFF9F3', heroMuted: '#D6C8BC',
-    heroAccent: '#FFB38A', heroSurface: '#493A2D',
+    heroAccent: '#FFB38A', heroSuccess: '#91CDA6', heroBorder: '#493A2D', heroSurface: '#493A2D',
   },
 }
 export type ColorScheme = 'light' | 'dark'
@@ -80,5 +80,5 @@ export const PRIMARY_COLORS = [
   { label: 'Roxo', value: '#7B1FA2' },
   { label: 'Preto', value: '#212121' },
 ]
-export const Layout = { page: 20, gap: 16, cardRadius: 24, controlRadius: 14, maxWidth: 760 }
+export const Layout = { page: 16, gap: 16, cardRadius: 18, heroRadius: 22, controlRadius: 14, maxWidth: 760 }
 
