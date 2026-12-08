@@ -18,6 +18,9 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# Chave de assinatura Android (keystore) — nunca versionar
+chave-horizonte
+
 # Metro
 .metro-health-check*
 
@@ -35,6 +38,11 @@ yarn-error.*
 
 # typescript
 *.tsbuildinfo
+
+# arquivos gerados / locais
+lint-results.json
+.idea/
+tmp_g61_ref/
 
 app-example
 

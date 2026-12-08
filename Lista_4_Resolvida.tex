@@ -1,0 +1,126 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,booktabs,tabularx,array}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\enunciado}{\par\noindent\textbf{Enunciado.} }
+\newcommand{\resposta}{\par\noindent\textbf{Resolução.} }
+\title{Lista de Exercícios 4\\\large Comunicações de Dados II — Unidade IV}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+
+\section{Conversão de potência para dBm}
+\enunciado Se 0 dBm é igual a 1 mW sobre uma carga de 50~$\Omega$, expresse 10 W em unidades de dBm.
+\resposta Como \(10\,\mathrm{W}=10\,000\,\mathrm{mW}\), temos \(10\log_{10}(10\,000/1)=\boxed{40\,\mathrm{dBm}}\).
+
+\section{FM e AM no rádio móvel}
+\enunciado Por que FM, em vez de AM, é utilizado na maioria dos sistemas de rádios móveis disponíveis atualmente?
+\resposta Nos rádios móveis analógicos, o movimento e as reflexões alteram a amplitude do sinal. Isso distorce a AM. Na FM, a informação está na frequência, então o receptor pode limitar as variações de amplitude antes de recuperar o áudio.
+
+\section{Padronização regional e internacional}
+\enunciado Discuta a importância das organizações de padrões regionais e internacionais, como ITU-T, ETSI e WARC. Que vantagens competitivas existem no uso de diferentes padrões sem fio em diferentes partes do mundo? Que desvantagens surgem quando diferentes padrões e frequências são usados em diferentes partes do mundo?
+\resposta A ITU-T publica recomendações internacionais, o ETSI elabora normas europeias e as conferências WARC, hoje WRC, coordenam o uso internacional do espectro. Padrões regionais facilitam o aproveitamento da infraestrutura local, mas podem dificultar o \emph{roaming} e encarecer equipamentos multibanda.
+
+\section{Redes sem fio em casa}
+\enunciado Na sua casa, quantas redes de comunicação sem fio modernas estão disponíveis? Identifique os tipos de serviços e tecnologias, bem como os nomes comerciais dos provedores de serviços e os nomes comerciais dos fabricantes de equipamentos.
+\resposta Modelo de três sistemas. Ajuste a contagem e preencha os campos com seus dados.
+
+\begin{tabularx}{\linewidth}{@{}lYYY@{}}
+\toprule
+Sistema & Serviço e tecnologia & Provedor & Fabricante\\
+\midrule
+Wi-Fi & Internet e rede local via IEEE 802.11 & [Provedor de internet] & [Marca do roteador]\\
+Celular & Voz e dados via 4G LTE ou 5G & [Operadora] & [Marca do celular]\\
+Bluetooth & Áudio ou conexão de periféricos & Sem provedor & [Marca do acessório]\\
+\bottomrule
+\end{tabularx}
+
+\section{Bandas e canais WLAN por região}
+\enunciado Especifique as bandas de frequências não licenciadas e os planos de atribuição de canais para equipamentos de rede local sem fio (WLAN) que europeus, japoneses e norte-americanos têm permissão para usar dentro da faixa de 2 a 6 GHz.
+\resposta A tabela resume as bandas e os canais usuais de 20 MHz em 5 e 6 GHz. Frequências em MHz. A última coluna respeita o limite de 6\,000 MHz do enunciado.
+
+\begin{tabularx}{\linewidth}{@{}P{2.1cm}P{3.0cm}Y P{3.2cm}@{}}
+\toprule
+Região & 2,4 GHz & 5 GHz & 6 GHz até 6\,000 MHz\\
+\midrule
+União Europeia & 2\,400--2\,483,5. Canais 1 a 13. &
+5\,150--5\,350 e 5\,470--5\,725. Canais 36 a 64 e 100 a 140, em passos de quatro. &
+Início em 5\,945. Canais usuais 1 e 5.\\
+Japão & Canais 1 a 13 e canal 14 (2\,484), este para 802.11b. &
+W52 (5\,150--5\,250), canais 36 a 48. W53 (5\,250--5\,350), canais 52 a 64. W56 (5\,470--5\,730), canais 100 a 144. &
+Início em 5\,925. Canais usuais 1, 5 e 9.\\
+EUA e Canadá & 2\,400--2\,483,5. Canais usuais 1 a 11. &
+5\,150--5\,350, 5\,470--5\,725 e 5\,725--5\,850. Grupos usuais 36 a 64, 100 a 144 e 149 a 165. Há uso adicional em 5\,850--5\,895 sob condições específicas. &
+Início em 5\,925. Canais usuais 1, 5 e 9.\\
+\bottomrule
+\end{tabularx}
+
+Em 2,4 GHz, 1, 6 e 11 são canais comuns para evitar sobreposição. Alguns canais de 5 GHz exigem DFS para proteger radares.
+
+\section{Distribuição de canais com 33 MHz}
+\enunciado Se um total de 33 MHz de largura de banda for alocado para um sistema de telefonia celular FDD que use dois canais simplex de 25 kHz para fornecer canais de voz e controle duplex, calcule o número de canais disponíveis por célula para a) reutilização de 4 células, b) reutilização de 7 células e c) reutilização de 12 células. Se 1 MHz do espectro for dedicado ao controle, determine uma distribuição justa dos canais de controle e de voz em cada célula para os três sistemas.
+\resposta Cada canal duplex ocupa \(2\times25=50\,\mathrm{kHz}\). Logo, são \(33\,000/50=660\) canais, dos quais \(1\,000/50=20\) são de controle e \(640\) são de voz.
+
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+Reúso $N$ & Células & Controle/célula & Voz/célula & Total/célula\\
+\midrule
+4 & 4 & 5 & 160 & 165\\
+7 & 2 & 3 & 92 & 95\\
+  & 4 & 3 & 91 & 94\\
+  & 1 & 2 & 92 & 94\\
+12 & 8 & 2 & 53 & 55\\
+   & 4 & 1 & 54 & 55\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+
+\section{Canais duplex com 20 MHz}
+\enunciado Se 20 MHz do espectro total forem alocados para um sistema celular sem fio duplex e cada canal simplex tiver 25 kHz de largura de banda de RF, encontre a) o número de canais duplex e b) o número total de canais por célula se for utilizada reutilização $N=4$.
+\resposta Cada canal duplex ocupa \(2\times25=50\,\mathrm{kHz}\).
+\[
+\text{a)}\quad 20\,000/50=\boxed{400\text{ canais duplex}},\qquad
+\text{b)}\quad 400/4=\boxed{100\text{ por célula}}.
+\]
+
+\section{Diferenças entre 2,4 GHz, 5 GHz e 6 GHz}
+\enunciado Quais são as diferenças entre as faixas de 2,4 GHz, 5 GHz e 6 GHz utilizadas pelo Wi-Fi?
+\resposta A faixa de 2,4 GHz costuma alcançar mais longe, mas tem menos canais e mais interferência. A de 5 GHz oferece mais canais e maior capacidade perto do roteador. A de 6 GHz oferece mais espaço para canais largos e exige equipamentos compatíveis. As faixas mais altas tendem a perder mais sinal através de paredes.
+
+\section{Tempo mínimo de transmissão}
+\enunciado Um dispositivo precisa transmitir um arquivo de 20 MB por uma conexão Wi-Fi cuja taxa nominal é de 100 Mb/s. Desconsiderando perdas e sobrecarga de protocolo, calcule o tempo mínimo de transmissão.
+\resposta Como \(20\,\mathrm{MB}=160\,\mathrm{Mb}\), o tempo mínimo é \(160/100=\boxed{1{,}6\,\mathrm{s}}\).
+
+\section{CSMA/CA e CSMA/CD}
+\enunciado Explique como funciona o CSMA/CA no Wi-Fi e por que ele é utilizado em vez do CSMA/CD tradicional das redes Ethernet compartilhadas.
+\resposta No CSMA/CA, o dispositivo escuta o canal, aguarda um tempo aleatório (\emph{backoff}) quando disputa o meio e transmite. Se faltar o ACK esperado, pode retransmitir. O CSMA/CD detecta colisões durante o envio. No Wi-Fi, o próprio sinal dificulta essa escuta e estações que não se ouvem podem transmitir ao mesmo ponto de acesso.
+
+\section{Diagnóstico de velocidade no Wi-Fi}
+\enunciado Um usuário possui internet de 500 Mb/s, mas seu notebook conectado por Wi-Fi atinge apenas 80 Mb/s. Apresente quatro causas possíveis e explique como investigá-las.
+\resposta
+\begin{enumerate}
+\item \textbf{Taxa de enlace baixa.} Confira a faixa e a taxa negociada. Compare com 5 GHz no mesmo local.
+\item \textbf{Sinal fraco.} Compare o teste perto do roteador com o do local habitual, na mesma faixa.
+\item \textbf{Interferência ou congestionamento.} Teste outro canal ou horário, mudando um fator por vez.
+\item \textbf{Gargalo no cabo ou no acesso à internet.} Repita o teste por Ethernet a 1 Gb/s e verifique se o enlace entre o roteador e o modem ou a ONT está limitado a 100 Mb/s.
+\end{enumerate}
+
+\section*{Referências}
+\begin{itemize}
+\item Leonardo Santos Amaral. \emph{Comunicações de Dados II. Unidade IV — Comunicações sem Fio}. Slides da disciplina, especialmente 21--24, 31--32, 49--54, 65, 103--109 e 121--126.
+\item \href{https://www.itu.int/pub/R-REG-RR/en}{UIT. Regulamento de Radiocomunicações}.
+\item \href{https://eur-lex.europa.eu/eli/dec_impl/2021/1067/oj}{União Europeia. Decisão de Execução (UE) 2021/1067} e ETSI EN 301 893.
+\item \href{https://www.gov-online.go.jp/main_sosiki/joho_tsusin/security/cmn/wi-fi/000990289.pdf}{Governo do Japão. Orientações para redes Wi-Fi públicas}.
+\item \href{https://www.ecfr.gov/current/title-47/section-15.407}{Estados Unidos. 47 CFR § 15.407}. Canadá. ISED RSS-247 e RSS-248.
+\end{itemize}
+\end{document}
