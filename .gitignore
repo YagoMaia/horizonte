@@ -47,6 +47,7 @@ node_modules
 .aider*
 Horizonte*
 !mcp/horizonte-mcp/
+!docs/horizonte-rn/
 graphify-out
 
 # personal exports & local analysis
