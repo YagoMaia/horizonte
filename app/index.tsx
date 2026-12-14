@@ -5,15 +5,17 @@ import {
   Text,
   StyleSheet,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native'
 import Animated, { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@/hooks/useTheme'
 import { useStoreContext } from '@/context/StoreContext'
-import { TabType, Account, SavingsGoal } from '@/constants/types'
+import { TabType, Account, SavingsGoal, Trip } from '@/constants/types'
 import { Layout } from '@/constants/theme'
 import { BottomNavigation } from '@/components/BottomNavigation'
+import { DesktopSidebar } from '@/components/DesktopSidebar'
 import { AnimatedPressable, FadeSlideView, MOTION_DURATION } from '@/components/ui/Motion'
 import { AddTransactionModal } from '@/components/AddTransactionModal'
 import { SaldosScreen } from '@/components/screens/SaldosScreen'
@@ -25,6 +27,7 @@ import { GoalsScreen } from '@/components/screens/GoalsScreen'
 import { GoalDetailScreen } from '@/components/screens/GoalDetailScreen'
 import { ReportsScreen } from '@/components/screens/ReportsScreen'
 import { OrcamentoScreen } from '@/components/screens/OrcamentoScreen'
+import { ReconciliationScreen } from '@/components/screens/ReconciliationScreen'
 import { useSavingsGoals } from '@/hooks/useSavingsGoals'
 import { useHorizonAlerts } from '@/hooks/useHorizonAlerts'
 import { useTrips } from '@/hooks/useTrips'
@@ -32,11 +35,16 @@ import { ViagensScreen } from '@/components/screens/ViagensScreen'
 import { TripDetailScreen } from '@/components/screens/TripDetailScreen'
 import { TripFormModal } from '@/components/TripFormModal'
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal'
-import { Trip } from '@/constants/types'
 import { useBackNavigation } from '@/hooks/useBackNavigation'
+import { subscribeAppEvent } from '@/lib/appEvents'
+import { getDesktopBridge } from '@/lib/storage'
 
 export default function HomePage() {
   const { colors, isDark, setThemeMode, isHydrated = true } = useTheme()
+  const { width: windowWidth } = useWindowDimensions()
+  const isDesktopLayout = windowWidth >= 960
+  const [pendingBatchCount, setPendingBatchCount] = useState(0)
+  const [inboxPendingCount, setInboxPendingCount] = useState(0)
   const reducedMotion = useReducedMotion()
   const store = useStoreContext()
   const savingsGoalsProps = useSavingsGoals()
@@ -48,7 +56,7 @@ export default function HomePage() {
   const [tripFormVisible, setTripFormVisible] = useState(false)
   const handleOpenAddModal = useCallback(() => setModalVisible(true), [])
   const handleCloseAddModal = useCallback(() => setModalVisible(false), [])
-  
+
   // Internal navigation state for "metas" tab (stores selected goal object)
   const [selectedGoal, setSelectedGoal] = useState<SavingsGoal | null>(null)
 
@@ -68,7 +76,7 @@ export default function HomePage() {
     onCloseDetail: closeDetail,
   })
 
-  // 👉 Estado para armazenar valores padrão dinâmicos para o modal
+  // Estado para armazenar valores padrão dinâmicos para o modal
   const [defaultValues, setDefaultValues] = useState<{
     accountId?: string;
     type?: 'despesa' | 'receita' | 'transferencia';
@@ -106,6 +114,31 @@ export default function HomePage() {
   }, [defaultValues.accountId, defaultValues.type]);
 
   const recurrencesProcessedRef = useRef(false)
+
+  // Live desktop badges for pending AI review batches & unimported inbox files
+  useEffect(() => {
+    const bridge = getDesktopBridge()
+    if (!bridge) return
+    let active = true
+    const refreshCounts = async () => {
+      try {
+        const [info, inbox] = await Promise.all([bridge.getInfo(), bridge.listInboxFiles()])
+        if (!active) return
+        setPendingBatchCount(info.pendingBatchCount)
+        setInboxPendingCount(inbox.filter((f) => !f.alreadyImported).length)
+      } catch {
+        // ignore count refresh failure
+      }
+    }
+    void refreshCounts()
+    const unsubReview = subscribeAppEvent('reviewQueue', () => { void refreshCounts() })
+    const unsubInbox = bridge.onInboxChanged(() => { void refreshCounts() })
+    return () => {
+      active = false
+      unsubReview()
+      unsubInbox()
+    }
+  }, [])
 
   // Recorrências vencidas são processadas somente uma vez por carregamento da
   // store e das metas. Alterações comuns de transações não precisam repetir esse trabalho.
@@ -162,11 +195,11 @@ export default function HomePage() {
       case 'saldos': return <SaldosScreen onOpenCreditCard={handleOpenCreditCard} savingsGoals={savingsGoalsProps} />
       case 'horizonte': return <HorizonteScreen />
       case 'contas': return <ContasScreen />
-      case 'cartao': 
+      case 'cartao':
         return (
-          <CartaoScreen 
+          <CartaoScreen
             initialCardId={initialCardId}
-            onSelectCard={handleSelectCard} 
+            onSelectCard={handleSelectCard}
           />
         )
       case 'metas':
@@ -201,6 +234,7 @@ export default function HomePage() {
         )
       case 'relatorios': return <ReportsScreen />
       case 'orcamento': return <OrcamentoScreen />
+      case 'conciliacao': return <ReconciliationScreen />
       case 'menu': return (
         <MenuScreen
           onNavigate={navigateTo}
@@ -250,84 +284,105 @@ export default function HomePage() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[styles.header, { backgroundColor: colors.background }]}>
-        <View style={styles.headerLeft}>
-          <View style={[styles.logo, { backgroundColor: colors.primary }]} accessible={false}>
-            <Ionicons name="sunny" size={22} color={colors.primaryForeground} />
-          </View>
-          <View>
-            <Text style={[styles.logoName, { color: colors.foreground }]}>horizonte</Text>
-            <Text style={[styles.tagline, { color: colors.mutedForeground }]}>Seu amanhã começa aqui.</Text>
-          </View>
-        </View>
+      <View style={isDesktopLayout ? styles.desktopShell : styles.mobileShell}>
+        {isDesktopLayout && (
+          <DesktopSidebar
+            activeTab={activeTab}
+            onTabChange={navigateTo}
+            onAddClick={handleOpenAddModal}
+            pendingBatchCount={pendingBatchCount}
+            inboxPendingCount={inboxPendingCount}
+          />
+        )}
 
-        <View style={styles.headerRight}>
-          {/* Contas shortcut */}
-          <AnimatedPressable
-            accessibilityRole="button"
-            accessibilityLabel="Gerenciar contas"
-            haptic="selection"
-            scaleTo={0.94}
-            style={[
-              styles.headerBtn,
-              { backgroundColor: activeTab === 'contas' ? colors.primarySoft : colors.card, borderColor: colors.border }
-            ]}
-            onPress={() => {
-              navigateTo(activeTab === 'contas' ? 'saldos' : 'contas');
-            }}
-          >
-            <Ionicons
-              name={activeTab === 'contas' ? 'wallet' : 'wallet-outline'}
-              size={20}
-              color={activeTab === 'contas' ? colors.primaryText : colors.mutedForeground}
-            />
-          </AnimatedPressable>
+        <View style={styles.mainColumn}>
+          {!isDesktopLayout && (
+            <View style={[styles.header, { backgroundColor: colors.background }]}>
+              <View style={styles.headerLeft}>
+                <View style={[styles.logo, { backgroundColor: colors.primary }]} accessible={false}>
+                  <Ionicons name="sunny" size={22} color={colors.primaryForeground} />
+                </View>
+                <View>
+                  <Text style={[styles.logoName, { color: colors.foreground }]}>horizonte</Text>
+                  <Text style={[styles.tagline, { color: colors.mutedForeground }]}>Seu amanhã começa aqui.</Text>
+                </View>
+              </View>
 
-          {/* Theme shortcut */}
-          <AnimatedPressable
-            haptic="selection"
-            scaleTo={0.94}
-            style={[
-              styles.headerBtn,
-              { backgroundColor: colors.card, borderColor: colors.border }
-            ]}
-            onPress={() => setThemeMode(isDark ? 'light' : 'dark')}
-            accessibilityRole="button"
-            accessibilityLabel={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
+              <View style={styles.headerRight}>
+                {/* Contas shortcut */}
+                <AnimatedPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Gerenciar contas"
+                  haptic="selection"
+                  scaleTo={0.94}
+                  style={[
+                    styles.headerBtn,
+                    { backgroundColor: activeTab === 'contas' ? colors.primarySoft : colors.card, borderColor: colors.border }
+                  ]}
+                  onPress={() => {
+                    navigateTo(activeTab === 'contas' ? 'saldos' : 'contas');
+                  }}
+                >
+                  <Ionicons
+                    name={activeTab === 'contas' ? 'wallet' : 'wallet-outline'}
+                    size={20}
+                    color={activeTab === 'contas' ? colors.primaryText : colors.mutedForeground}
+                  />
+                </AnimatedPressable>
+
+                {/* Theme shortcut */}
+                <AnimatedPressable
+                  haptic="selection"
+                  scaleTo={0.94}
+                  style={[
+                    styles.headerBtn,
+                    { backgroundColor: colors.card, borderColor: colors.border }
+                  ]}
+                  onPress={() => setThemeMode(isDark ? 'light' : 'dark')}
+                  accessibilityRole="button"
+                  accessibilityLabel={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
+                >
+                  <Ionicons
+                    name="contrast-outline"
+                    size={20}
+                    color={colors.mutedForeground}
+                  />
+                </AnimatedPressable>
+              </View>
+            </View>
+          )}
+
+          {/* Content */}
+          <FadeSlideView
+            transitionKey={screenTransitionKey}
+            style={[styles.content, isDesktopLayout && styles.desktopContent]}
           >
-            <Ionicons
-              name="contrast-outline"
-              size={20}
-              color={colors.mutedForeground}
+            {renderScreen()}
+          </FadeSlideView>
+
+          {/* Confirmação de saída: a segunda pressão seguida no voltar encerra o app */}
+          {exitHintVisible && (
+            <Animated.View
+              entering={reducedMotion ? undefined : FadeInDown.duration(MOTION_DURATION.fast)}
+              exiting={reducedMotion ? undefined : FadeOutDown.duration(MOTION_DURATION.fast)}
+              pointerEvents="none"
+              accessibilityLiveRegion="polite"
+              style={[styles.exitHint, { backgroundColor: colors.foreground }]}
+            >
+              <Text style={[styles.exitHintText, { color: colors.background }]}>Pressione voltar novamente para sair</Text>
+            </Animated.View>
+          )}
+
+          {/* Bottom Nav (Mobile / Compact viewports) */}
+          {!isDesktopLayout && (
+            <BottomNavigation
+              activeTab={activeTab}
+              onTabChange={navigateTo}
+              onAddClick={handleOpenAddModal}
             />
-          </AnimatedPressable>
+          )}
         </View>
       </View>
-
-      {/* Content */}
-      <FadeSlideView transitionKey={screenTransitionKey} style={styles.content}>
-        {renderScreen()}
-      </FadeSlideView>
-
-      {/* Confirmação de saída: a segunda pressão seguida no voltar encerra o app */}
-      {exitHintVisible && (
-        <Animated.View
-          entering={reducedMotion ? undefined : FadeInDown.duration(MOTION_DURATION.fast)}
-          exiting={reducedMotion ? undefined : FadeOutDown.duration(MOTION_DURATION.fast)}
-          pointerEvents="none"
-          accessibilityLiveRegion="polite"
-          style={[styles.exitHint, { backgroundColor: colors.foreground }]}
-        >
-          <Text style={[styles.exitHintText, { color: colors.background }]}>Pressione voltar novamente para sair</Text>
-        </Animated.View>
-      )}
-
-      {/* Bottom Nav */}
-      <BottomNavigation
-        activeTab={activeTab}
-        onTabChange={navigateTo}
-        onAddClick={handleOpenAddModal}
-      />
 
       {/* Modal */}
       <AddTransactionModal
@@ -379,6 +434,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   container: { flex: 1 },
+  mobileShell: { flex: 1 },
+  desktopShell: { flex: 1, flexDirection: 'row' },
+  mainColumn: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -426,6 +484,7 @@ const styles = StyleSheet.create({
   },
   horizonBtnText: { fontSize: 13, fontWeight: '500' },
   content: { flex: 1, width: '100%', maxWidth: Layout.maxWidth, alignSelf: 'center' },
+  desktopContent: { maxWidth: 1180 },
   exitHint: {
     position: 'absolute', left: 0, right: 0, bottom: 100, marginHorizontal: Layout.page,
     paddingVertical: 11, paddingHorizontal: 16, borderRadius: 14,

@@ -326,6 +326,17 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
         </View>
       </View>
 
+      {/* Conciliação & IA */}
+      <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>CONCILIAÇÃO & IA</Text>
+      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <MenuItem
+          icon="sparkles-outline"
+          label="Conciliação Nubank & Gaps"
+          onPress={() => onNavigate?.('conciliacao')}
+          colors={colors}
+        />
+      </View>
+
       {/* Viagens */}
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>ORGANIZAÇÃO</Text>
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>

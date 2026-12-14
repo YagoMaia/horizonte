@@ -1,6 +1,6 @@
 // constants/types.ts
 
-export type TabType = 'saldos' | 'horizonte' | 'contas' | 'menu' | 'cartao' | 'metas' | 'relatorios' | 'orcamento' | 'viagens'
+export type TabType = 'saldos' | 'horizonte' | 'contas' | 'menu' | 'cartao' | 'metas' | 'relatorios' | 'orcamento' | 'viagens' | 'conciliacao'
 
 // Categoria para classificar o gasto recorrente no orçamento teórico
 export type RecurringExpenseCategory = 'fixo' | 'variavel' | 'investimento' | 'outros' | 'ignorado'
