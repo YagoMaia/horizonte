@@ -18,7 +18,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useStoreContext } from "@/context/StoreContext";
 import { useSavingsGoals } from "@/hooks/useSavingsGoals";
 import { formatCurrency, formatDateShort, getTransactionVisuals } from "@/lib/utils";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "@/lib/storage";
 import { HorizonProjectionChart } from "@/components/HorizonProjectionChart";
 import { HorizonPlanning } from "@/components/HorizonPlanning";
 import { horizonChartStart, selectHorizonDays } from "@/lib/horizonChart";

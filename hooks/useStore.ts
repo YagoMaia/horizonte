@@ -3,7 +3,7 @@ import { emitAppEvent } from '@/lib/appEvents';
 import { clearProjectionNotification } from '@/lib/projectionNotifications';
 // hooks/useStore.ts
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '@/lib/storage';
 import { Transaction, Account, RecurringExpense, BudgetAllocation, RecurringExpenseCategory } from '@/constants/types';
 import { buildTransactionIndexes } from '@/lib/transactionIndexes';
 import {

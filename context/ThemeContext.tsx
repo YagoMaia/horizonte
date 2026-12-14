@@ -1,7 +1,7 @@
 // context/ThemeContext.tsx
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react'
 import { useColorScheme } from 'react-native'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@/lib/storage'
 import { getThemeColors, ThemeColors, PRIMARY_COLORS } from '@/constants/theme'
 
 type ThemeMode = 'light' | 'dark' | 'system'
