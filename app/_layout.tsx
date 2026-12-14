@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { subscribeAppEvent } from '@/lib/appEvents'
+import { emitAppEvent, subscribeAppEvent } from '@/lib/appEvents'
+import { getDesktopBridge } from '@/lib/storage'
 // app/_layout.tsx
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -23,6 +24,16 @@ function AppContent() {
 export default function RootLayout() {
   const [generation, setGeneration] = useState(0)
   useEffect(() => subscribeAppEvent('restored', () => setGeneration(v => v + 1)), [])
+  useEffect(() => {
+    const bridge = getDesktopBridge()
+    if (!bridge) return
+    const unsubDb = bridge.onDbChanged(() => emitAppEvent('restored'))
+    const unsubReview = bridge.onReviewChanged(() => emitAppEvent('reviewQueue'))
+    return () => {
+      unsubDb()
+      unsubReview()
+    }
+  }, [])
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

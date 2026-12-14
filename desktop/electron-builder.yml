@@ -1,0 +1,26 @@
+appId: com.horizonte.desktop
+productName: Horizonte
+directories:
+  output: release
+files:
+  - dist/desktop/**/*
+  - dist/mcp/**/*
+  - dist-web/**/*
+  - assets/images/icon.png
+  - package.json
+extraMetadata:
+  main: dist/desktop/main.js
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: assets/images/icon.png
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
