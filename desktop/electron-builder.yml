@@ -1,5 +1,7 @@
 appId: com.horizonte.desktop
 productName: Horizonte
+npmRebuild: false
+nodeGypRebuild: false
 directories:
   output: release
 files:
@@ -8,8 +10,11 @@ files:
   - dist-web/**/*
   - assets/images/icon.png
   - package.json
+  - "!node_modules/**/*"
 extraMetadata:
   main: dist/desktop/main.js
+  description: Horizonte — Gestão Financeira Pessoal e Projeção de Fluxo de Caixa
+  author: Horizonte
 win:
   target:
     - target: nsis
@@ -19,6 +24,7 @@ win:
       arch:
         - x64
   icon: assets/images/icon.png
+  signAndEditExecutable: false
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
