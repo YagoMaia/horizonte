@@ -6,6 +6,8 @@ node_modules/
 # Expo
 .expo/
 dist/
+dist-web/
+release/
 web-build/
 expo-env.d.ts
 
@@ -44,6 +46,7 @@ app-example
 node_modules
 .aider*
 Horizonte*
+!mcp/horizonte-mcp/
 graphify-out
 
 # personal exports & local analysis
