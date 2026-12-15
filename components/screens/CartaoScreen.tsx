@@ -44,12 +44,14 @@ const ALL_CARDS_VIRTUAL_ACCOUNT: Account = {
 };
 
 // ─── Status config ────────────────────────────────────────────────────────────
-const getStatusConfig = (colors: ThemeColors): Record<string, { label: string; emoji: string; color: string; bgOpacity: string }> => ({
-  PAGA:        { label: 'Paga',         emoji: '✅', color: colors.success,       bgOpacity: '22' },
-  ZERADA:      { label: 'Zerada',       emoji: '⬜', color: colors.mutedForeground, bgOpacity: '18' },
-  ABERTA:      { label: 'Em Aberto',    emoji: '🔓', color: colors.warning,       bgOpacity: '22' },
-  FUTURA:      { label: 'Futura',       emoji: '🔮', color: colors.categoryOther, bgOpacity: '22' },
-  CONSOLIDADA: { label: 'Consolidada',  emoji: '📋', color: colors.info,          bgOpacity: '22' },
+const getStatusConfig = (
+  colors: ThemeColors,
+): Record<string, { label: string; icon: keyof typeof Ionicons.glyphMap; color: string; softBg: string }> => ({
+  PAGA:        { label: 'Paga',         icon: 'checkmark-circle-outline', color: colors.success,         softBg: colors.successLight },
+  ZERADA:      { label: 'Zerada',       icon: 'remove-circle-outline',    color: colors.mutedForeground, softBg: colors.secondary },
+  ABERTA:      { label: 'Em Aberto',    icon: 'time-outline',             color: colors.warning,         softBg: colors.warningLight },
+  FUTURA:      { label: 'Futura',       icon: 'calendar-outline',         color: colors.categoryOther,   softBg: colors.secondary },
+  CONSOLIDADA: { label: 'Consolidada',  icon: 'albums-outline',           color: colors.info,            softBg: colors.infoLight },
 });
 
 // ─── Invoice Timeline Item ────────────────────────────────────────────────────
@@ -627,9 +629,11 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
 
                 <View style={styles.cardBody}>
                   <Text style={styles.cardLabel}>
-                    {!isAll && selectedCard.dueDay
-                      ? `${MONTH_NAMES[targetMonth]} ${targetYear} · vence dia ${selectedCard.dueDay}`
-                      : 'Valor total da fatura'}
+                    {!isAll && selectedCard.closingDay && selectedCard.dueDay
+                      ? `Fecha dia ${selectedCard.closingDay} · Vence dia ${selectedCard.dueDay}`
+                      : !isAll && selectedCard.dueDay
+                        ? `${MONTH_NAMES[targetMonth]} ${targetYear} · Vence dia ${selectedCard.dueDay}`
+                        : 'Valor total da fatura'}
                   </Text>
                   <Text style={styles.cardAmount}>{formatCurrency(totalInvoice)}</Text>
 
@@ -652,9 +656,9 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
 
                 <View style={styles.cardFooter}>
                   <View style={styles.chip} />
-                  {/* ─── Status badge (improved) */}
-                  <View style={[styles.cardStatus, { backgroundColor: statusCfg.color + '30' }]}>
-                    <Text style={styles.cardStatusEmoji}>{statusCfg.emoji}</Text>
+                  {/* ─── Status badge */}
+                  <View style={[styles.cardStatus, { backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.28)' }]}>
+                    <Ionicons name={statusCfg.icon} size={13} color="#FFF" />
                     <Text style={[styles.cardStatusText, { color: '#FFF' }]}>
                       {invoiceStatus === 'ABERTA' ? 'FATURA EM ABERTO' : `FATURA ${invoiceStatus}`}
                     </Text>
@@ -662,7 +666,49 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
                 </View>
               </View>
 
-              {/* ─── Invoice Status Detail Card (below main card) ─────── */}
+              {/* ─── Action Buttons (side-by-side right below card) ───── */}
+              {!isAll && (
+                <View style={styles.actionButtonsRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.secondaryActionBtn,
+                      {
+                        backgroundColor: globalPendingDebt > 0 ? colors.card : colors.secondary,
+                        borderColor: globalPendingDebt > 0 ? colors.border : 'transparent',
+                      },
+                    ]}
+                    disabled={globalPendingDebt <= 0}
+                    onPress={handleOpenAnticipate}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="flash-outline" size={18} color={globalPendingDebt > 0 ? colors.foreground : colors.mutedForeground} />
+                    <Text style={[styles.payButtonText, { color: globalPendingDebt > 0 ? colors.foreground : colors.mutedForeground }]}>
+                      Antecipar
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.payButton,
+                      { backgroundColor: pendingInvoice > 0 ? colors.primary : colors.secondary, flex: 1 },
+                    ]}
+                    disabled={pendingInvoice <= 0}
+                    onPress={handlePayInvoice}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons
+                      name={pendingInvoice > 0 ? 'wallet-outline' : 'checkmark-circle-outline'}
+                      size={18}
+                      color={pendingInvoice > 0 ? colors.primaryForeground : colors.mutedForeground}
+                    />
+                    <Text style={[styles.payButtonText, { color: pendingInvoice > 0 ? colors.primaryForeground : colors.mutedForeground }]}>
+                      {pendingInvoice > 0 ? 'Pagar fatura' : 'Fatura paga'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* ─── Invoice Status Detail Card ───────────────────────── */}
               <InvoiceStatusCard
                 status={invoiceStatus}
                 totalInvoice={totalInvoice}
@@ -686,7 +732,7 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
                           style={[
                             styles.timelineItem,
                             {
-                              backgroundColor: isCurrent ? cfg.color + '22' : colors.secondary,
+                              backgroundColor: isCurrent ? cfg.softBg : colors.secondary,
                               borderColor: isCurrent ? cfg.color : colors.border,
                               borderWidth: isCurrent ? 2 : StyleSheet.hairlineWidth,
                             },
@@ -695,7 +741,7 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
                           <Text style={[styles.timelineMonth, { color: isCurrent ? cfg.color : colors.mutedForeground }]}>
                             {MONTH_ABBR[item.month]}
                           </Text>
-                          <Text style={[styles.timelineEmoji]}>{cfg.emoji}</Text>
+                          <Ionicons name={cfg.icon} size={18} color={isCurrent ? cfg.color : colors.mutedForeground} />
                           <Text style={[styles.timelineAmount, { color: item.total > 0 ? colors.destructive : colors.mutedForeground }]}>
                             {item.total > 0 ? formatCurrency(item.total) : 'Zerada'}
                           </Text>
@@ -706,33 +752,6 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
                       );
                     })}
                   </ScrollView>
-                </View>
-              )}
-
-              {/* ─── Action Buttons ───────────────────────────────────── */}
-              {!isAll && (
-                <View style={styles.actionButtonsRow}>
-                  <TouchableOpacity
-                    style={[styles.payButton, { backgroundColor: pendingInvoice > 0 ? colors.primary : colors.border, flex: 1 }]}
-                    disabled={pendingInvoice <= 0}
-                    onPress={handlePayInvoice}
-                  >
-                    <Ionicons name={pendingInvoice > 0 ? 'wallet-outline' : 'checkmark-circle-outline'} size={20} color={pendingInvoice > 0 ? '#FFF' : colors.mutedForeground} />
-                    <Text style={[styles.payButtonText, { color: pendingInvoice > 0 ? '#FFF' : colors.mutedForeground }]}>
-                      {pendingInvoice > 0 ? `Pagar Fatura` : 'Paga'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.payButton, { backgroundColor: globalPendingDebt > 0 ? colors.secondary : colors.border, marginLeft: 12, paddingHorizontal: 16 }]}
-                    disabled={globalPendingDebt <= 0}
-                    onPress={handleOpenAnticipate}
-                  >
-                    <Ionicons name="flash-outline" size={20} color={globalPendingDebt > 0 ? colors.foreground : colors.mutedForeground} />
-                    <Text style={[styles.payButtonText, { color: globalPendingDebt > 0 ? colors.foreground : colors.mutedForeground }]}>
-                      Antecipar
-                    </Text>
-                  </TouchableOpacity>
                 </View>
               )}
 
@@ -1027,7 +1046,10 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
               {/* ─── Result ──────────────────────────────────────── */}
               {simResult && (
                 <View style={[styles.simResultContainer, { borderColor: colors.border }]}>
-                  <Text style={[styles.simResultTitle, { color: colors.foreground }]}>📊 Resultado da Simulação</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                    <Ionicons name="stats-chart-outline" size={16} color={colors.primaryText} />
+                    <Text style={[styles.simResultTitle, { color: colors.foreground, marginBottom: 0 }]}>Resultado da Simulação</Text>
+                  </View>
 
                   {/* Summary row */}
                   <View style={[styles.simSummaryRow, { backgroundColor: colors.secondary, borderRadius: 12 }]}>
@@ -1153,7 +1175,7 @@ function InvoiceStatusCard({
   if (selectedCard.id === 'all') return null;
 
   const messages: Record<string, string> = {
-    PAGA: 'Esta fatura já foi paga integralmente. Parabéns! 🎉',
+    PAGA: 'Esta fatura já foi paga integralmente.',
     ZERADA: 'Nenhum gasto nesta fatura. Seu cartão está sem uso neste mês.',
     ABERTA: pendingInvoice > 0
       ? `Ainda há ${formatCurrency(pendingInvoice)} pendentes de pagamento nesta fatura.`
@@ -1163,14 +1185,16 @@ function InvoiceStatusCard({
   };
 
   return (
-    <View style={[invoiceCardStyles.container, { backgroundColor: cfg.color + '12', borderColor: cfg.color + '30' }]}>
+    <View style={[invoiceCardStyles.container, { backgroundColor: cfg.softBg, borderColor: cfg.color + '40' }]}>
       <View style={invoiceCardStyles.row}>
-        <View style={[invoiceCardStyles.iconBg, { backgroundColor: cfg.color + '25' }]}>
-          <Text style={{ fontSize: 20 }}>{cfg.emoji}</Text>
+        <View style={[invoiceCardStyles.iconBg, { backgroundColor: colors.card, borderColor: cfg.color + '30', borderWidth: 1 }]}>
+          <Ionicons name={cfg.icon} size={22} color={cfg.color} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[invoiceCardStyles.statusLabel, { color: cfg.color }]}>{cfg.label}</Text>
-          <Text style={[invoiceCardStyles.message, { color: colors.mutedForeground }]}>
+          <View style={[invoiceCardStyles.statusPill, { backgroundColor: colors.card }]}>
+            <Text style={[invoiceCardStyles.statusLabel, { color: cfg.color }]}>{cfg.label}</Text>
+          </View>
+          <Text style={[invoiceCardStyles.message, { color: colors.foreground }]}>
             {messages[status] || ''}
           </Text>
         </View>
@@ -1189,8 +1213,9 @@ function InvoiceStatusCard({
 const invoiceCardStyles = StyleSheet.create({
   container: { borderRadius: 16, borderWidth: 1, padding: 16 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  iconBg: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  statusLabel: { fontSize: 14, fontWeight: '800', marginBottom: 4 },
+  iconBg: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  statusPill: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, marginBottom: 6 },
+  statusLabel: { fontSize: 12, fontWeight: '800' },
   message: { fontSize: 13, lineHeight: 18 },
   pendingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 12, borderTopWidth: 1 },
   pendingLabel: { fontSize: 12, fontWeight: '600' },
@@ -1221,20 +1246,28 @@ const styles = StyleSheet.create({
   limitLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 10, fontWeight: '500', marginTop: 2 },
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 16 },
   chip: { width: 42, height: 28, backgroundColor: '#cca633', borderRadius: 6, opacity: 0.9 },
-  cardStatus: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  cardStatusEmoji: { fontSize: 14 },
+  cardStatus: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   cardStatusText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
   // Timeline
   timelineContainer: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 16 },
-  timelineItem: { alignItems: 'center', padding: 12, borderRadius: 12, minWidth: 88, gap: 4, position: 'relative' },
+  timelineItem: { alignItems: 'center', padding: 12, borderRadius: 12, minWidth: 88, gap: 6, position: 'relative' },
   timelineMonth: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
-  timelineEmoji: { fontSize: 18 },
   timelineAmount: { fontSize: 11, fontWeight: '600', textAlign: 'center', fontVariant: ['tabular-nums'] },
   timelinePendingDot: { position: 'absolute', top: 8, right: 8, width: 6, height: 6, borderRadius: 3 },
   // Action buttons
-  actionButtonsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  payButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 16, borderRadius: 16, gap: 8 },
-  payButtonText: { fontSize: 16, fontWeight: '700' },
+  actionButtonsRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  secondaryActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 15,
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 8,
+  },
+  payButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 15, borderRadius: 16, gap: 8 },
+  payButtonText: { fontSize: 15, fontWeight: '700' },
   // Simulation button
   simButton: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 16, borderWidth: 1, gap: 10 },
   simButtonText: { fontSize: 15, fontWeight: '700' },
