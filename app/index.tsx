@@ -28,6 +28,7 @@ import { GoalDetailScreen } from '@/components/screens/GoalDetailScreen'
 import { ReportsScreen } from '@/components/screens/ReportsScreen'
 import { OrcamentoScreen } from '@/components/screens/OrcamentoScreen'
 import { ReconciliationScreen } from '@/components/screens/ReconciliationScreen'
+import { LanSyncScreen } from '@/components/screens/LanSyncScreen'
 import { useSavingsGoals } from '@/hooks/useSavingsGoals'
 import { useHorizonAlerts } from '@/hooks/useHorizonAlerts'
 import { useTrips } from '@/hooks/useTrips'
@@ -235,6 +236,7 @@ export default function HomePage() {
       case 'relatorios': return <ReportsScreen />
       case 'orcamento': return <OrcamentoScreen />
       case 'conciliacao': return <ReconciliationScreen />
+      case 'sync': return <LanSyncScreen />
       case 'menu': return (
         <MenuScreen
           onNavigate={navigateTo}

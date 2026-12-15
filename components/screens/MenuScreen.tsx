@@ -335,6 +335,12 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
           onPress={() => onNavigate?.('conciliacao')}
           colors={colors}
         />
+        <MenuItem
+          icon="wifi-outline"
+          label="Sync Wi-Fi (Desktop ↔ Celular)"
+          onPress={() => onNavigate?.('sync')}
+          colors={colors}
+        />
       </View>
 
       {/* Viagens */}

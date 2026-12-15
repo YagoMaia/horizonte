@@ -130,4 +130,22 @@ O binário final fica em `C:\Users\Usuario\projetos\horizonte-rn\dist\mcp\server
 2. **Soltar na `inbox\`:** jogue os arquivos em `%APPDATA%\Horizonte\inbox\` (ou clique em **Pasta inbox Nubank** na barra lateral do app).
 3. **Pedir análise ao agente:** ex.: *"Analise os arquivos novos da inbox do Horizonte, cruze com minha NuConta e meu Cartão Nubank, me explique os gaps e proponha um lote de correções para eu revisar."*
 4. **Revisar no App Desktop:** abra **Conciliação & IA → Revisão IA**, veja o impacto no saldo e na projeção de 90 dias, marque/desmarque cada ação e clique em **Aplicar selecionados**. Se precisar voltar atrás, clique em **Desfazer último lote**.
-5. **Troca com o Android:** use **Backup v2.0** (no app Desktop ou `horizonte_backup_v2`) para levar/trazer snapshots entre o celular e o PC.
+5. **Troca com o Android:** use **Sync Wi-Fi** (abaixo) ou **Backup v2.0** (`horizonte_backup_v2`) para manter celular e PC alinhados.
+
+---
+
+## 6. Sincronização Direta via Wi-Fi / LAN (Desktop ↔ Android)
+
+Em vez de exportar e transferir arquivos `.json` manualmente, você pode sincronizar direto pela rede local (Wi-Fi ou Tailscale):
+
+1. **No Desktop (Electron):** abra **Sync Wi-Fi** na barra lateral e clique em **Ativar Sync Wi-Fi**.
+   - Na 1ª vez no Windows, permita o acesso em **Redes privadas** no Windows Defender Firewall (nunca em redes públicas).
+   - O Desktop exibe os **IPs disponíveis** (Wi-Fi e Tailscale) e um **PIN de 6 dígitos** (auto-desliga após 15 min de inatividade).
+2. **No Android:** abra **Menu → Sync Wi-Fi (Desktop ↔ Celular)**, informe o **IP:Porta** e o **PIN de 6 dígitos** no 1º pareamento.
+   - O celular salva um **token persistente** + histórico dos últimos 5 IPs usados.
+   - **Trocou de rede Wi-Fi no notebook?** Se o IP anterior não responder, o celular abre automaticamente o campo **"Novo IP do Desktop"** mantendo o mesmo token — basta informar o IP da nova faixa sem redigitar o PIN.
+3. **Modos de sincronização (sempre com prévia antes de aplicar):**
+   - **Mesclar Inteligente (Recomendado):** junta lançamentos novos do celular com a base conciliada do Desktop, recalculando saldos correntes sem nunca tocar `balance` de cartão de crédito.
+   - **Desktop → Celular:** espelha o banco do PC para o celular (ideal logo após conciliar Nubank/IA).
+   - **Celular → Desktop:** envia o estado do celular para o PC (com snapshot automático `before-lan-sync` salvo antes de gravar).
+4. **Atualizar o APK no celular:** para ativar o Sync Wi-Fi no Android (incluindo o plugin `withLanCleartextTraffic`), gere e instale o novo APK com `npm run build:release` (e atualize o executável Desktop com `npm run desktop:build`).

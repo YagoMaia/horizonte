@@ -51,6 +51,7 @@ export const DesktopSidebar = React.memo(function DesktopSidebar({
       activeIcon: 'sparkles',
       badge: pendingBatchCount + inboxPendingCount,
     },
+    { id: 'sync', label: 'Sync Wi-Fi', icon: 'wifi-outline', activeIcon: 'wifi' },
     { id: 'contas', label: 'Contas', icon: 'business-outline', activeIcon: 'business' },
     { id: 'menu', label: 'Backup & Ajustes', icon: 'settings-outline', activeIcon: 'settings' },
   ];
