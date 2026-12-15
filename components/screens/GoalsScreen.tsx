@@ -11,7 +11,7 @@ import AsyncStorage from '@/lib/storage';
 import { useTheme } from '@/hooks/useTheme';
 import { calculateProgress } from '@/lib/goalUtils';
 import { formatCurrency } from '@/lib/utils';
-import { SavingsGoal, CreateGoalInput } from '@/constants/types';
+import { SavingsGoal, CreateGoalInput, GoalRecurrence } from '@/constants/types';
 import { GoalFormModal } from '../GoalFormModal';
 import { ScreenState } from '../ui/ScreenState';
 import { AppButton } from '../ui/AppButton';
@@ -21,13 +21,22 @@ import { AnimatedPressable, AnimatedProgressBar } from '../ui/Motion';
 interface GoalsScreenProps {
   onGoalPress: (goal: SavingsGoal) => void;
   goals: SavingsGoal[];
+  recurrences?: GoalRecurrence[];
   loading: boolean;
   error: string | null;
   createGoal: (input: CreateGoalInput) => Promise<SavingsGoal>;
   retry: () => Promise<void>;
 }
 
-export function GoalsScreen({ onGoalPress, goals, loading, error, createGoal, retry }: GoalsScreenProps) {
+export function GoalsScreen({
+  onGoalPress,
+  goals,
+  recurrences = [],
+  loading,
+  error,
+  createGoal,
+  retry,
+}: GoalsScreenProps) {
   const { colors } = useTheme();
   const [formModalVisible, setFormModalVisible] = useState(false);
   const [message, setMessage] = useState('');
@@ -146,6 +155,7 @@ export function GoalsScreen({ onGoalPress, goals, loading, error, createGoal, re
             const progress = calculateProgress(goal.accumulatedAmount, goal.targetAmount);
             const isCompleted = goal.accumulatedAmount >= goal.targetAmount;
             const isInHorizonte = activeGoalIds.includes(goal.id);
+            const activeRecurrence = recurrences.find((r) => r.goalId === goal.id && r.active);
 
             return (
               <AnimatedPressable
@@ -160,25 +170,27 @@ export function GoalsScreen({ onGoalPress, goals, loading, error, createGoal, re
                   <View style={[styles.goalIcon, { backgroundColor: goal.color + '20' }]}>
                     <Ionicons name={goal.icon as any} size={22} color={goal.color} />
                   </View>
-                  <Text
-                    style={[styles.goalName, { color: colors.foreground }]}
-                    numberOfLines={1}
-                  >
-                    {goal.name}
-                  </Text>
-                  <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text
+                      style={[styles.goalName, { color: colors.foreground }]}
+                      numberOfLines={1}
+                    >
+                      {goal.name}
+                    </Text>
                     {isInHorizonte && (
                       <View style={[styles.horizonteBadge, { backgroundColor: colors.infoLight, borderColor: colors.info }]}>
-                        <Ionicons name="trending-up-outline" size={10} color={colors.info} />
-                        <Text style={[styles.horizonteBadgeText, { color: colors.info }]}>Horizonte</Text>
-                      </View>
-                    )}
-                    {isCompleted && (
-                      <View style={[styles.checkmark, { backgroundColor: colors.success }]}>
-                        <Ionicons name="checkmark" size={14} color={colors.successForeground} />
+                        <Ionicons name="trending-up-outline" size={11} color={colors.info} />
+                        <Text style={[styles.horizonteBadgeText, { color: colors.info }]}>
+                          Alta liquidez · no Horizonte
+                        </Text>
                       </View>
                     )}
                   </View>
+                  {isCompleted && (
+                    <View style={[styles.checkmark, { backgroundColor: colors.success }]}>
+                      <Ionicons name="checkmark" size={14} color={colors.successForeground} />
+                    </View>
+                  )}
                 </View>
 
                 {/* Amounts */}
@@ -226,6 +238,15 @@ export function GoalsScreen({ onGoalPress, goals, loading, error, createGoal, re
                     );
                   })()}
                 </View>
+
+                {activeRecurrence && !isCompleted && (
+                  <View style={[styles.recurrenceRow, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+                    <Ionicons name="repeat-outline" size={13} color={colors.primaryText} />
+                    <Text style={[styles.recurrenceText, { color: colors.foreground }]} numberOfLines={1}>
+                      Aporte mensal: {formatCurrency(activeRecurrence.amount)} · Dia {activeRecurrence.dayOfMonth}
+                    </Text>
+                  </View>
+                )}
               </AnimatedPressable>
             );
           })}
@@ -303,20 +324,35 @@ const styles = StyleSheet.create({
   goalName: {
     fontSize: 16,
     fontWeight: '600',
-    flex: 1,
   },
   horizonteBadge: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
+    gap: 4,
+    paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: 999,
     borderWidth: 1,
   },
   horizonteBadgeText: {
     fontSize: 10,
+    fontWeight: '700',
+  },
+  recurrenceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  recurrenceText: {
+    fontSize: 12,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    flex: 1,
   },
   checkmark: {
     width: 24,

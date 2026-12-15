@@ -227,6 +227,7 @@ export default function HomePage() {
           <GoalsScreen
             onGoalPress={(goal) => setSelectedGoal(goal)}
             goals={savingsGoalsProps.goals}
+            recurrences={savingsGoalsProps.recurrences}
             loading={savingsGoalsProps.loading}
             error={savingsGoalsProps.error}
             createGoal={savingsGoalsProps.createGoal}

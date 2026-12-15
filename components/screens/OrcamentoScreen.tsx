@@ -659,16 +659,34 @@ export function OrcamentoScreen() {
           const actual = totals[key] ?? 0
           const diff = theoretical - actual
           const isOk = actual <= theoretical
+          const usagePct = theoretical > 0 ? Math.round((actual / theoretical) * 100) : 0
+          const allocStatus =
+            !isOk
+              ? { label: `${usagePct}% · Acima`, bg: colors.dangerLight, fg: colors.destructive }
+              : usagePct >= 85
+                ? { label: `${usagePct}% · Atenção`, bg: colors.warningLight, fg: colors.warning }
+                : { label: `${usagePct}% · OK`, bg: colors.successLight, fg: colors.success }
 
           return (
             <View key={key} style={[styles.allocItem, { borderBottomColor: colors.border }]}>
               <View style={[styles.allocDot, { backgroundColor: meta.color }]} />
               <View style={styles.allocCenter}>
-                <Text style={[styles.allocLabel, { color: colors.foreground }]}>{meta.label}</Text>
+                <View style={styles.allocLabelRow}>
+                  <Text style={[styles.allocLabel, { color: colors.foreground }]} numberOfLines={1}>
+                    {meta.label}
+                  </Text>
+                  {referenceIncome > 0 && (
+                    <View style={[styles.allocStatusPill, { backgroundColor: allocStatus.bg }]}>
+                      <Text style={[styles.allocStatusPillText, { color: allocStatus.fg }]}>
+                        {allocStatus.label}
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 {/* Mini barra de progresso */}
                 <AnimatedProgressBar
                   progress={Math.min((actual / Math.max(theoretical, 1)) * 100, 100)}
-                  color={meta.color}
+                  color={!isOk ? colors.destructive : usagePct >= 85 ? colors.warning : meta.color}
                   trackColor={colors.muted}
                   height={6}
                   borderRadius={3}
@@ -684,8 +702,8 @@ export function OrcamentoScreen() {
                 {referenceIncome > 0 && (
                   <Text style={[styles.allocDiff, { color: isOk ? colors.success : colors.destructive }]}>
                     {isOk
-                      ? diff > 0 ? `+${fmt(diff)} livre` : 'No limite'
-                      : `${fmt(Math.abs(diff))} acima`}
+                      ? diff > 0 ? `Restam ${fmt(diff)}` : 'No limite'
+                      : `Excedeu ${fmt(Math.abs(diff))}`}
                   </Text>
                 )}
               </View>
@@ -844,8 +862,11 @@ const styles = StyleSheet.create({
 
   allocItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, gap: 10 },
   allocDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
-  allocCenter: { flex: 1 },
-  allocLabel: { fontSize: 13, fontWeight: '500', marginBottom: 4 },
+  allocCenter: { flex: 1, gap: 5 },
+  allocLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  allocLabel: { fontSize: 13, fontWeight: '600' },
+  allocStatusPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+  allocStatusPillText: { fontSize: 10, fontWeight: '700', fontVariant: ['tabular-nums'] },
   miniBar: { height: 4, borderRadius: 2, overflow: 'hidden' },
   miniBarFill: { height: '100%', borderRadius: 2 },
   allocRight: { alignItems: 'flex-end', minWidth: 90 },
