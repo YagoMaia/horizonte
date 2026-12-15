@@ -445,30 +445,31 @@ function SaldosScreenContent({
         </Text>
         </View>
         <Text style={[styles.balanceValue, { color: colors.heroForeground }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(customTotalBalance)}</Text>
-        <View style={[styles.balanceRow, { borderTopColor: colors.heroBorder }]}>
-          <View style={styles.balanceStat}>
+        <View style={styles.balanceStatsGrid}>
+          <View style={[styles.balanceStatCard, { backgroundColor: colors.heroSurface, borderColor: colors.heroBorder }]}>
             <View style={styles.balanceStatLabel}>
-              <Ionicons name='arrow-down-outline' size={14} color={colors.heroAccent} />
-              <Text style={[styles.balanceLabel, { color: colors.heroMuted }]}>Entradas do mês</Text>
+              <Ionicons name='arrow-up-outline' size={13} color={colors.heroSuccess} />
+              <Text style={[styles.balanceStatHeading, { color: colors.heroMuted }]}>Entradas</Text>
             </View>
-            <Text style={[styles.balanceStatText, { color: colors.heroSuccess }]}>+{formatCurrency(currentMonthStats.income)}</Text>
+            <Text style={[styles.balanceStatText, { color: colors.heroSuccess }]} numberOfLines={1} adjustsFontSizeToFit>
+              +{formatCurrency(currentMonthStats.income)}
+            </Text>
           </View>
-          <View style={[styles.balanceDivider, { backgroundColor: colors.heroBorder }]} />
-          <View style={styles.balanceStat}>
+          <View style={[styles.balanceStatCard, { backgroundColor: colors.heroSurface, borderColor: colors.heroBorder }]}>
             <View style={styles.balanceStatLabel}>
-              <Ionicons name='arrow-up-outline' size={14} color={colors.heroAccent} />
-              <Text style={[styles.balanceLabel, { color: colors.heroMuted }]}>Saídas do mês</Text>
+              <Ionicons name='arrow-down-outline' size={13} color={colors.heroAccent} />
+              <Text style={[styles.balanceStatHeading, { color: colors.heroMuted }]}>Saídas</Text>
             </View>
-            <Text style={[styles.balanceStatText, { color: colors.heroForeground }]}>{formatCurrency(currentMonthStats.expense)}</Text>
+            <Text style={[styles.balanceStatText, { color: colors.heroForeground }]} numberOfLines={1} adjustsFontSizeToFit>
+              {formatCurrency(currentMonthStats.expense)}
+            </Text>
+            {(currentMonthStats.expenseCredit > 0 && currentMonthStats.expenseDebit > 0) && (
+              <Text style={[styles.balanceStatBreakdown, { color: colors.heroMuted }]} numberOfLines={1}>
+                Déb {formatCurrency(currentMonthStats.expenseDebit)} · Créd {formatCurrency(currentMonthStats.expenseCredit)}
+              </Text>
+            )}
           </View>
         </View>
-        {(currentMonthStats.expenseCredit > 0 && currentMonthStats.expenseDebit > 0) && (
-          <Text style={{ fontSize: 11, color: colors.heroMuted, marginTop: 8 }}>
-            Déb. {formatCurrency(currentMonthStats.expenseDebit)}
-            {'  ·  '}
-            Créd. {formatCurrency(currentMonthStats.expenseCredit)}
-          </Text>
-        )}
       </View>
 
       {/* BANNER DE PENDÊNCIAS */}
@@ -611,20 +612,39 @@ function SaldosScreenContent({
         </View>
       </View>
 
-      {/* Indicador de filtro ativo — mostra qual método está selecionado */}
-      <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 0, marginBottom: 4, flexWrap: 'wrap' }}>
-        {filterPaymentMethod !== 'todas' && (
-          <TouchableOpacity
-            onPress={() => setIsFilterModalOpen(true)}
-            style={[styles.activeFilterPill, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
-          >
-            <Ionicons name="card-outline" size={12} color={colors.primaryText} />
-            <Text style={[styles.activeFilterPillText, { color: colors.primaryText }]}>
-              {filterPaymentMethod === 'debito' ? 'Só Débito' : 'Só Crédito'}
-            </Text>
-            <Ionicons name="chevron-down" size={11} color={colors.primaryText} />
-          </TouchableOpacity>
-        )}
+      {/* Filtros rápidos inline de método de pagamento */}
+      <View style={styles.quickFilterRow}>
+        {([
+          { value: 'todas', label: 'Todos' },
+          { value: 'debito', label: 'Débito' },
+          { value: 'credito', label: 'Crédito' },
+        ] as const).map((opt) => {
+          const isSelected = filterPaymentMethod === opt.value;
+          return (
+            <TouchableOpacity
+              key={opt.value}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => setFilterPaymentMethod(opt.value)}
+              style={[
+                styles.quickFilterPill,
+                {
+                  backgroundColor: isSelected ? colors.primary : colors.card,
+                  borderColor: isSelected ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.quickFilterPillText,
+                  { color: isSelected ? colors.primaryForeground : colors.foreground },
+                ]}
+              >
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
         {filterType !== 'todas' && (
           <TouchableOpacity
             onPress={() => setIsFilterModalOpen(true)}
@@ -632,6 +652,16 @@ function SaldosScreenContent({
           >
             <Text style={[styles.activeFilterPillText, { color: colors.primaryText }]}>
               {filterType.charAt(0).toUpperCase() + filterType.slice(1)}
+            </Text>
+          </TouchableOpacity>
+        )}
+        {filterAccountId !== 'todas' && (
+          <TouchableOpacity
+            onPress={() => setIsFilterModalOpen(true)}
+            style={[styles.activeFilterPill, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
+          >
+            <Text style={[styles.activeFilterPillText, { color: colors.primaryText }]}>
+              {accountsMap.get(filterAccountId)?.name ?? 'Conta'}
             </Text>
           </TouchableOpacity>
         )}
@@ -678,6 +708,8 @@ function SaldosScreenContent({
     activeFiltersCount,
     filterPaymentMethod,
     filterType,
+    filterAccountId,
+    accountsMap,
     isSearchActive,
     currentDate,
     changeMonth,
@@ -857,9 +889,9 @@ function SaldosScreenContent({
               </Text>
               <View style={styles.chipRow}>
                 {([
-                  { value: 'debito', label: '💳 Só Débito', desc: 'Padrão' },
-                  { value: 'credito', label: '🔴 Só Crédito', desc: '' },
-                  { value: 'todas', label: '📋 Todos', desc: '' },
+                  { value: 'debito', label: 'Só Débito', desc: 'Padrão' },
+                  { value: 'credito', label: 'Só Crédito', desc: '' },
+                  { value: 'todas', label: 'Todos', desc: '' },
                 ] as const).map((opt) => (
                   <TouchableOpacity
                     key={opt.value}
@@ -1034,10 +1066,22 @@ const styles = StyleSheet.create({
   balanceStatLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
   balanceLabel: { fontSize: 13, fontWeight: '500' },
   balanceValue: { fontSize: 40, fontWeight: '700', letterSpacing: -1.5, fontVariant: ['tabular-nums'] },
-  balanceRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 16, gap: 16, borderTopWidth: 1, paddingTop: 18 },
-  balanceStat: { flex: 1, gap: 8 },
-  balanceStatText: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  balanceDivider: { width: 1, alignSelf: 'stretch' },
+  balanceStatsGrid: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  balanceStatCard: { flex: 1, borderRadius: 14, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, gap: 4 },
+  balanceStatHeading: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.3 },
+  balanceStatText: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  balanceStatBreakdown: { fontSize: 10, fontWeight: '500', marginTop: 2 },
+  quickFilterRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  quickFilterPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    minHeight: 36,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickFilterPillText: { fontSize: 13, fontWeight: '600' },
 
   // Estilo do Navegador de Data
   dateNavigator: {
