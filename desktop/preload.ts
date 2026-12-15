@@ -32,6 +32,13 @@ const bridge: HorizonteDesktopBridge = {
   rollbackSnapshot: (snapshotId: string) => ipcRenderer.invoke('desktop:rollbackSnapshot', snapshotId),
   exportBackupV2: () => ipcRenderer.invoke('desktop:exportBackupV2'),
   importBackupV2: () => ipcRenderer.invoke('desktop:importBackupV2'),
+  sync: {
+    start: () => ipcRenderer.invoke('sync:start'),
+    stop: () => ipcRenderer.invoke('sync:stop'),
+    getStatus: () => ipcRenderer.invoke('sync:getStatus'),
+    revokePairing: () => ipcRenderer.invoke('sync:revokePairing'),
+    onStatusChanged: (cb: () => void) => makeListener('desktop:sync-status-changed', cb),
+  },
   onDbChanged: (cb: () => void) => makeListener('desktop:db-changed', cb),
   onReviewChanged: (cb: () => void) => makeListener('desktop:review-changed', cb),
   onInboxChanged: (cb: () => void) => makeListener('desktop:inbox-changed', cb),

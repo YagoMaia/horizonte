@@ -1,4 +1,5 @@
 import type { Transaction, TransactionType } from '@/constants/types';
+import type { LanSyncServerStatus } from '@/lib/sync/types';
 
 export type NubankFileFormat = 'nubank_card_csv' | 'nubank_account_csv' | 'nubank_ofx';
 
@@ -88,6 +89,11 @@ export interface DesktopState {
   /** Maps externalId or deterministic fingerprint -> Horizonte Transaction.id */
   externalTxMap: Record<string, string>;
   reviewBatches: ReviewBatch[];
+  lanSync?: {
+    token?: string;
+    lastSyncedAt?: string;
+    lastSyncedTxIds?: string[];
+  };
 }
 
 export interface InboxFileEntry {
@@ -136,6 +142,13 @@ export interface HorizonteDesktopBridge {
   rollbackSnapshot(snapshotId: string): Promise<{ restoredSnapshotId: string }>;
   exportBackupV2(): Promise<{ savedPath: string | null }>;
   importBackupV2(): Promise<{ imported: boolean; txCount?: number }>;
+  sync: {
+    start(): Promise<LanSyncServerStatus>;
+    stop(): Promise<LanSyncServerStatus>;
+    getStatus(): Promise<LanSyncServerStatus>;
+    revokePairing(): Promise<LanSyncServerStatus>;
+    onStatusChanged(cb: () => void): () => void;
+  };
   onDbChanged(cb: () => void): () => void;
   onReviewChanged(cb: () => void): () => void;
   onInboxChanged(cb: () => void): () => void;

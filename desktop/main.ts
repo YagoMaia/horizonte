@@ -7,6 +7,7 @@ import { FileStore } from '@/lib/desktop/fileStore';
 import type { ReviewBatch } from '@/lib/desktop/types';
 import { simulateReviewBatchImpact } from '@/lib/reconciliation/gapAnalyzer';
 import { createHorizonteHandlers } from '@/mcp/horizonte-mcp/handlers';
+import { LanSyncServer } from './lanSyncServer';
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -32,6 +33,10 @@ const watchers: fs.FSWatcher[] = [];
 
 const store = new FileStore();
 const handlers = createHorizonteHandlers(store);
+const lanSyncServer = new LanSyncServer(store, {
+  onDbSynced: () => sendToRenderer('desktop:db-changed'),
+  onStatusChanged: () => sendToRenderer('desktop:sync-status-changed'),
+});
 
 function startStaticWebServer(webDistDir: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -215,6 +220,12 @@ function registerIpcHandlers() {
     sendToRenderer('desktop:db-changed');
     return { imported: true, txCount: data.transactions.length };
   });
+
+  // On-demand Wi-Fi / LAN Sync Server
+  ipcMain.handle('sync:start', () => lanSyncServer.start());
+  ipcMain.handle('sync:stop', () => lanSyncServer.stop());
+  ipcMain.handle('sync:getStatus', () => lanSyncServer.getStatus());
+  ipcMain.handle('sync:revokePairing', () => lanSyncServer.revokePairing());
 }
 
 async function createWindow() {
@@ -271,6 +282,7 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   watchers.forEach((w) => w.close());
+  void lanSyncServer.stop();
   if (staticServer) {
     staticServer.close();
     staticServer = null;

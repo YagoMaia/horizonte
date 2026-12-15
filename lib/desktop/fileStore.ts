@@ -234,6 +234,7 @@ export class FileStore {
         externalTxMap:
           parsed.externalTxMap && typeof parsed.externalTxMap === 'object' ? parsed.externalTxMap : {},
         reviewBatches: Array.isArray(parsed.reviewBatches) ? parsed.reviewBatches : [],
+        lanSync: parsed.lanSync && typeof parsed.lanSync === 'object' ? parsed.lanSync : undefined,
       };
     } catch {
       return createEmptyDesktopState();
@@ -247,6 +248,7 @@ export class FileStore {
       importedFiles: state.importedFiles ?? [],
       externalTxMap: state.externalTxMap ?? {},
       reviewBatches: state.reviewBatches ?? [],
+      lanSync: state.lanSync,
     };
     const serialized = JSON.stringify(normalized, null, 2);
     this.lastWrittenStateHash = sha256(serialized);

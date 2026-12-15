@@ -136,6 +136,13 @@ function installMockDesktopBridge() {
     rollbackSnapshot: jest.fn(async () => ({ restoredSnapshotId: 'snap-1' })),
     exportBackupV2: jest.fn(async () => ({ savedPath: null })),
     importBackupV2: jest.fn(async () => ({ imported: false })),
+    sync: {
+      start: jest.fn(),
+      stop: jest.fn(),
+      getStatus: jest.fn(),
+      revokePairing: jest.fn(),
+      onStatusChanged: jest.fn(() => () => undefined),
+    },
     onDbChanged: jest.fn(() => () => undefined),
     onReviewChanged: jest.fn(() => () => undefined),
     onInboxChanged: jest.fn(() => () => undefined),
