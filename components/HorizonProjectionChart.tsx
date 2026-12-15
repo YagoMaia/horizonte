@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
-import Svg, { Line, Polyline, Circle, Text as SvgText, Defs, LinearGradient, Stop } from 'react-native-svg';
+import Svg, { Line, Polyline, Polygon, Circle, Text as SvgText, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useTheme } from '@/hooks/useTheme';
 import { formatCurrency } from '@/lib/utils';
 import { HorizonChartDay } from '@/lib/horizonChart';
@@ -8,13 +8,22 @@ import { HorizonChartDay } from '@/lib/horizonChart';
 interface Props {
   days: HorizonChartDay[];
   period: number;
+  minimumReserve?: number;
+  dailyPlan?: number;
   onPeriodChange: (period: number) => void;
   onOpenDay: (day: HorizonChartDay) => void;
 }
 
 const dateLabel = (value: string) => new Date(value).toLocaleDateString('pt-BR');
 
-export function HorizonProjectionChart({ days, period, onPeriodChange, onOpenDay }: Props) {
+export function HorizonProjectionChart({
+  days,
+  period,
+  minimumReserve = 0,
+  dailyPlan,
+  onPeriodChange,
+  onOpenDay,
+}: Props) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(300);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -22,21 +31,49 @@ export function HorizonProjectionChart({ days, period, onPeriodChange, onOpenDay
   const selected = days[selectedIndex];
   const minimum = days.reduce<HorizonChartDay | undefined>((min, day) => !min || day.balance < min.balance ? day : min, undefined);
   const last = days[days.length - 1];
-  const low = Math.min(0, ...days.map(day => day.balance));
-  const high = Math.max(0, ...days.map(day => day.balance));
-  const padding = Math.max((high - low) * 0.08, 1);
+  const hasReserve = minimumReserve > 0;
+  const low = Math.min(0, ...days.map(day => day.balance), ...(hasReserve ? [minimumReserve] : []));
+  const high = Math.max(0, ...days.map(day => day.balance), ...(hasReserve ? [minimumReserve] : []));
+  const padding = Math.max((high - low) * 0.1, 1);
   const bottom = low - padding;
   const top = high + padding;
   const left = 64;
   const right = Math.max(left + 1, width - 12);
+  const chartTop = 16;
+  const chartBottom = 206;
   const x = (index: number) => left + index / Math.max(1, days.length - 1) * (right - left);
-  const y = (balance: number) => 16 + (top - balance) / (top - bottom) * 190;
+  const y = (balance: number) => chartTop + (top - balance) / (top - bottom) * (chartBottom - chartTop);
   const zeroOffset = (top / (top - bottom)) * 100;
   const ink = (balance: number) => balance < 0 ? colors.destructive : colors.success;
 
+  const polylinePoints = days.map((day, index) => `${x(index)},${y(day.balance)}`).join(' ');
+  const areaPoints = days.length > 1
+    ? `${x(0)},${chartBottom} ${polylinePoints} ${x(days.length - 1)},${chartBottom}`
+    : '';
+  const allNegative = days.length > 0 && days.every((day) => day.balance < 0);
+
+  const selectedStatus = selected
+    ? selected.balance < 0
+      ? { label: 'Saldo negativo', bg: colors.dangerLight, fg: colors.destructive }
+      : hasReserve
+        ? selected.balance < minimumReserve
+          ? { label: 'Abaixo da reserva', bg: colors.warningLight, fg: colors.warning }
+          : { label: 'Acima da reserva', bg: colors.successLight, fg: colors.success }
+        : null
+    : null;
+
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container}>
-      <Text style={[styles.title, { color: colors.foreground }]}>Saldo projetado</Text>
+      <View style={styles.headerRow}>
+        <Text style={[styles.title, { color: colors.foreground }]}>Saldo projetado</Text>
+        {typeof dailyPlan === 'number' && dailyPlan > 0 && (
+          <View style={[styles.metaChip, { backgroundColor: colors.primarySoft }]}>
+            <Text style={[styles.metaChipText, { color: colors.primaryText }]}>
+              Meta: {formatCurrency(dailyPlan)}/dia
+            </Text>
+          </View>
+        )}
+      </View>
       <View style={styles.row}>
         {[30, 60, 90].map(value => (
           <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: period === value }}
@@ -47,14 +84,48 @@ export function HorizonProjectionChart({ days, period, onPeriodChange, onOpenDay
         ))}
       </View>
       {!selected || !minimum || !last ? <Text style={{ color: colors.mutedForeground }}>Sem dados para este período.</Text> : <>
-        <Text style={[styles.caption, { color: colors.mutedForeground }]}>{dateLabel(days[0].fullDate)} a {dateLabel(last.fullDate)}</Text>
+        <View style={styles.periodInfoRow}>
+          <Text style={[styles.caption, { color: colors.mutedForeground }]}>{dateLabel(days[0].fullDate)} a {dateLabel(last.fullDate)}</Text>
+          {hasReserve && (
+            <View style={[styles.reserveLegend, { backgroundColor: colors.warningLight }]}>
+              <View style={[styles.reserveDash, { borderColor: colors.warning }]} />
+              <Text style={[styles.reserveLegendText, { color: colors.warning }]}>
+                Reserva mínima: {formatCurrency(minimumReserve)}
+              </Text>
+            </View>
+          )}
+        </View>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.calloutCard, { backgroundColor: colors.hero, borderColor: colors.heroBorder }]}>
+            <View style={styles.calloutLeft}>
+              <Text style={[styles.calloutDate, { color: colors.mutedForeground }]}>
+                {dateLabel(selected.fullDate)}
+              </Text>
+              <Text style={[styles.calloutValue, { color: ink(selected.balance) }]}>
+                {formatCurrency(selected.balance)}
+              </Text>
+            </View>
+            {selectedStatus && (
+              <View style={[styles.statusPill, { backgroundColor: selectedStatus.bg }]}>
+                <Text style={[styles.statusPillText, { color: selectedStatus.fg }]}>
+                  {selectedStatus.label}
+                </Text>
+              </View>
+            )}
+          </View>
+
           <View onLayout={event => setWidth(event.nativeEvent.layout.width)}>
             <Svg width={width} height={236} accessible={false}>
-              <Defs><LinearGradient id="horizonBalance" x1="0" y1="16" x2="0" y2="206" gradientUnits="userSpaceOnUse">
-                <Stop offset={`${zeroOffset}%`} stopColor={colors.success} />
-                <Stop offset={`${zeroOffset}%`} stopColor={colors.destructive} />
-              </LinearGradient></Defs>
+              <Defs>
+                <LinearGradient id="horizonBalance" x1="0" y1="16" x2="0" y2="206" gradientUnits="userSpaceOnUse">
+                  <Stop offset={`${zeroOffset}%`} stopColor={colors.success} />
+                  <Stop offset={`${zeroOffset}%`} stopColor={colors.destructive} />
+                </LinearGradient>
+                <LinearGradient id="horizonArea" x1="0" y1="16" x2="0" y2="206" gradientUnits="userSpaceOnUse">
+                  <Stop offset="0%" stopColor={allNegative ? colors.destructive : colors.success} stopOpacity={0.2} />
+                  <Stop offset="100%" stopColor={allNegative ? colors.destructive : colors.success} stopOpacity={0.01} />
+                </LinearGradient>
+              </Defs>
               {[high, 0, low].filter((value, index, values) => values.indexOf(value) === index).map(value => (
                 <React.Fragment key={value}>
                   <Line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke={value === 0 ? colors.mutedForeground : colors.border} strokeDasharray="4 4" />
@@ -63,8 +134,20 @@ export function HorizonProjectionChart({ days, period, onPeriodChange, onOpenDay
                   </SvgText>
                 </React.Fragment>
               ))}
+              {hasReserve && (
+                <Line
+                  x1={left}
+                  x2={right}
+                  y1={y(minimumReserve)}
+                  y2={y(minimumReserve)}
+                  stroke={colors.warning}
+                  strokeWidth={1.6}
+                  strokeDasharray="6 4"
+                />
+              )}
               <SvgText x={left} y={11} fontSize={11} fontWeight="600" fill={colors.secondaryForeground}>R$</SvgText>
-              <Polyline points={days.map((day, index) => `${x(index)},${y(day.balance)}`).join(' ')} fill="none" stroke="url(#horizonBalance)" strokeWidth={2.5} />
+              {areaPoints ? <Polygon points={areaPoints} fill="url(#horizonArea)" /> : null}
+              <Polyline points={polylinePoints} fill="none" stroke="url(#horizonBalance)" strokeWidth={2.5} />
               <Circle cx={x(days.indexOf(minimum))} cy={y(minimum.balance)} r={4} fill={ink(minimum.balance)} />
               <Line x1={x(selectedIndex)} x2={x(selectedIndex)} y1={16} y2={206} stroke={colors.mutedForeground} strokeDasharray="3 3" />
               <Circle cx={x(selectedIndex)} cy={y(selected.balance)} r={5} fill={ink(selected.balance)} stroke={colors.card} strokeWidth={2} />
@@ -112,11 +195,33 @@ export function HorizonProjectionChart({ days, period, onPeriodChange, onOpenDay
 
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 20, paddingBottom: 80, gap: 12 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   title: { fontSize: 18, fontWeight: '700' },
+  metaChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  metaChipText: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  periodInfoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  reserveLegend: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  reserveDash: { width: 12, borderBottomWidth: 2, borderStyle: 'dashed' },
+  reserveLegendText: { fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  calloutCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  calloutLeft: { gap: 2 },
+  calloutDate: { fontSize: 11, fontWeight: '600' },
+  calloutValue: { fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  statusPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  statusPillText: { fontSize: 11, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   period: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   caption: { fontSize: 12, lineHeight: 18 },
-  card: { borderRadius: 18, borderWidth: 1, padding: 14, gap: 8 },
+  card: { borderRadius: 18, borderWidth: 1, padding: 14, gap: 10 },
   detail: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   value: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },

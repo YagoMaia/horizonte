@@ -59,3 +59,32 @@ test('restored account and budget configuration remains available while the summ
   fireEvent.press(screen.getByText('Salvar Configurações'));
   await waitFor(() => expect(mockStore.saveMonthlyBudget).toHaveBeenCalledWith(today.getFullYear(), today.getMonth(), 310));
 });
+
+test('renders list column headers, Planejado label instead of M, heatmap legend, and quick Simular access when collapsed', async () => {
+  mockStore.getEffectiveBudget = () => 600;
+  try {
+    render(<HorizonteScreen />);
+    await act(async () => {});
+
+    // List headers & Planejado label
+    expect(screen.getByText('Dia')).toBeTruthy();
+    expect(screen.getByText('Movimentações')).toBeTruthy();
+    expect(screen.getByText('Saldo previsto')).toBeTruthy();
+    expect(screen.getAllByText('Planejado').length).toBeGreaterThan(0);
+    expect(screen.queryByText('M')).toBeNull();
+
+    // Quick Simular access while summary is collapsed
+    expect(screen.getByLabelText('Mostrar resumo').props.accessibilityState.expanded).toBe(false);
+    fireEvent.press(screen.getByRole('button', { name: 'Simular' }));
+    expect(screen.getByText('Simular cenário')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Fechar'));
+
+    // Heatmap legend
+    fireEvent.press(screen.getByLabelText('Ver mapa de saldos'));
+    expect(screen.getByText(/Sadio/)).toBeTruthy();
+    expect(screen.getByText(/Atenção/)).toBeTruthy();
+    expect(screen.getByText(/Negativo/)).toBeTruthy();
+  } finally {
+    mockStore.getEffectiveBudget = () => 0;
+  }
+});

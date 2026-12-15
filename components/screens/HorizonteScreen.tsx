@@ -12,11 +12,13 @@ import {
   Platform,
   Modal,
   TextInput,
+  useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/hooks/useTheme";
 import { useStoreContext } from "@/context/StoreContext";
 import { useSavingsGoals } from "@/hooks/useSavingsGoals";
+import { usePlanningSettings } from "@/hooks/usePlanningSettings";
 import { formatCurrency, formatDateShort, getTransactionVisuals } from "@/lib/utils";
 import AsyncStorage from "@/lib/storage";
 import { HorizonProjectionChart } from "@/components/HorizonProjectionChart";
@@ -98,6 +100,13 @@ export function HorizonteScreen() {
     saveMonthlyBudget,
   } = useStoreContext();
   const { goals } = useSavingsGoals();
+  const { settings: planningSettings } = usePlanningSettings();
+  const { width: windowWidth } = useWindowDimensions();
+  const isDesktopWide = windowWidth >= 960;
+  const [planningOpenRequest, setPlanningOpenRequest] = useState<{ modal: "scenario" | "planning" | "comparison"; seq: number } | null>(null);
+  const requestPlanningModal = (modal: "scenario" | "planning" | "comparison") => {
+    setPlanningOpenRequest((prev) => ({ modal, seq: (prev?.seq ?? 0) + 1 }));
+  };
 
   const startOfToday = useMemo(() => {
     const d = new Date();
@@ -329,14 +338,42 @@ export function HorizonteScreen() {
 
     const rows = Array.from({ length: 31 }, (_, i) => i + 1);
 
+    const alertThreshold = planningSettings.minimumReserve > 0 ? planningSettings.minimumReserve : 500;
     const getHeatmapColor = (balance: number) => {
-      if (balance < 0) return colors.destructive + "30"; // Vermelho
-      if (balance < 500) return colors.warning + "30"; // Amarelo
-      return colors.success + "30"; // Verde
+      if (balance < 0) return colors.dangerLight;
+      if (balance < alertThreshold) return colors.warningLight;
+      return colors.successLight;
+    };
+
+    const getHeatmapTextColor = (balance: number) => {
+      if (balance < 0) return colors.destructive;
+      if (balance < alertThreshold) return colors.warning;
+      return colors.success;
     };
 
     return (
       <View style={styles.gridWrapper}>
+        <View style={[styles.heatmapLegend, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.heatmapLegendItem}>
+            <View style={[styles.heatmapLegendSwatch, { backgroundColor: colors.successLight, borderColor: colors.success }]}>
+              <Text style={[styles.heatmapLegendSymbol, { color: colors.success }]}>●</Text>
+            </View>
+            <Text style={[styles.heatmapLegendText, { color: colors.foreground }]}>Sadio</Text>
+          </View>
+          <View style={styles.heatmapLegendItem}>
+            <View style={[styles.heatmapLegendSwatch, { backgroundColor: colors.warningLight, borderColor: colors.warning }]}>
+              <Text style={[styles.heatmapLegendSymbol, { color: colors.warning }]}>▲</Text>
+            </View>
+            <Text style={[styles.heatmapLegendText, { color: colors.foreground }]}>Atenção</Text>
+          </View>
+          <View style={styles.heatmapLegendItem}>
+            <View style={[styles.heatmapLegendSwatch, { backgroundColor: colors.dangerLight, borderColor: colors.destructive }]}>
+              <Text style={[styles.heatmapLegendSymbol, { color: colors.destructive }]}>!</Text>
+            </View>
+            <Text style={[styles.heatmapLegendText, { color: colors.foreground }]}>Negativo</Text>
+          </View>
+        </View>
+
         <View style={[styles.gridHeader, { borderBottomColor: colors.border }]}>
           <View style={styles.gridDayCol}>
             <Text
@@ -383,8 +420,7 @@ export function HorizonteScreen() {
                   ); // Mês sem dia 31
 
                 const bgColor = getHeatmapColor(dayData.balance);
-                const textColor =
-                  dayData.balance < 0 ? colors.destructive : colors.foreground;
+                const textColor = getHeatmapTextColor(dayData.balance);
 
                 return (
                   <TouchableOpacity
@@ -568,11 +604,11 @@ export function HorizonteScreen() {
             <View style={styles.indicatorLine}>
               <View
                 style={[
-                  styles.miniBadge,
-                  { backgroundColor: colors.primary },
+                  styles.plannedBadge,
+                  { backgroundColor: colors.primarySoft },
                 ]}
               >
-                <Text style={[styles.miniBadgeText, { color: colors.primaryForeground }]}>M</Text>
+                <Text style={[styles.plannedBadgeText, { color: colors.primaryText }]}>Planejado</Text>
               </View>
               <Text
                 style={[
@@ -748,14 +784,14 @@ export function HorizonteScreen() {
             >
               {formatCurrency(activeBalance)}
             </Text>
-            {summaryExpanded && activeGoalIds.length > 0 && activeGoalsBalance > 0 && (
+            {(summaryExpanded || isDesktopWide) && activeGoalIds.length > 0 && activeGoalsBalance > 0 && (
               <Text style={{ fontSize: 11, color: colors.mutedForeground, marginTop: 2 }} numberOfLines={1}>
                 {`inclui ${activeGoalIds.length} meta${activeGoalIds.length > 1 ? 's' : ''} · `}
                 <Text style={{ color: colors.success, fontWeight: '600' }}>{formatCurrency(activeGoalsBalance)}</Text>
               </Text>
             )}
           </View>
-          {summaryExpanded && <View style={styles.budgetRight}>
+          {(summaryExpanded || isDesktopWide) && <View style={styles.budgetRight}>
             <Text
               style={[styles.dailyLabel, { color: colors.mutedForeground }]}
               numberOfLines={1}
@@ -789,32 +825,61 @@ export function HorizonteScreen() {
         </View>
       </View>
 
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel={summaryExpanded ? "Ocultar resumo" : "Mostrar resumo"}
-        accessibilityState={{ expanded: summaryExpanded }}
-        onPress={() => setSummaryExpanded((expanded) => !expanded)}
-        style={[styles.summaryToggle, { backgroundColor: colors.secondary }]}
-      >
-        <Text style={[styles.summaryToggleText, { color: colors.primaryText }]}>
-          {summaryExpanded ? "Ocultar resumo" : "Mostrar resumo"}
-        </Text>
-        <Ionicons name={summaryExpanded ? "chevron-up" : "chevron-down"} size={20} color={colors.primaryText} />
-      </TouchableOpacity>
-      {summaryExpanded && (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
-          <HorizonPlanning
-            accounts={accounts}
-            selectedAccountIds={selectedAccountIds}
-            baseDays={basePlanningDays}
-            simulatedDays={simulatedPlanningDays}
-            scenario={scenario}
-            onScenario={setScenario}
-            today={startOfToday}
-          />
+      {!isDesktopWide && (
+        <View style={styles.summaryActionsRow}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={summaryExpanded ? "Ocultar resumo" : "Mostrar resumo"}
+            accessibilityState={{ expanded: summaryExpanded }}
+            onPress={() => setSummaryExpanded((expanded) => !expanded)}
+            style={[styles.summaryToggle, { backgroundColor: colors.secondary }]}
+          >
+            <Text style={[styles.summaryToggleText, { color: colors.primaryText }]}>
+              {summaryExpanded ? "Ocultar resumo" : "Mostrar resumo"}
+            </Text>
+            <Ionicons name={summaryExpanded ? "chevron-up" : "chevron-down"} size={20} color={colors.primaryText} />
+          </TouchableOpacity>
+          {!summaryExpanded && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={scenario.length > 0 ? "Comparar simulação" : "Simular"}
+              onPress={() => requestPlanningModal(scenario.length > 0 ? "comparison" : "scenario")}
+              style={[
+                styles.quickSimulateBtn,
+                {
+                  backgroundColor: scenario.length > 0 ? colors.primarySoft : colors.card,
+                  borderColor: scenario.length > 0 ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Ionicons name="flask-outline" size={16} color={colors.primaryText} />
+              <Text style={[styles.quickSimulateText, { color: colors.primaryText }]} numberOfLines={1}>
+                {scenario.length > 0 ? "Simulação" : "Simular"}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
-      {summaryExpanded && (
+      <View
+        style={
+          summaryExpanded || isDesktopWide || scenario.length > 0
+            ? { paddingHorizontal: 20, paddingBottom: 10, paddingTop: isDesktopWide ? 8 : 0 }
+            : undefined
+        }
+      >
+        <HorizonPlanning
+          accounts={accounts}
+          selectedAccountIds={selectedAccountIds}
+          baseDays={basePlanningDays}
+          simulatedDays={simulatedPlanningDays}
+          scenario={scenario}
+          onScenario={setScenario}
+          today={startOfToday}
+          showInlineActions={summaryExpanded || isDesktopWide}
+          openRequest={planningOpenRequest}
+        />
+      </View>
+      {(summaryExpanded || isDesktopWide) && (
       <View
         style={[
           styles.summaryStrip,
@@ -884,23 +949,48 @@ export function HorizonteScreen() {
       )}
 
       {viewMode === "chart" ? (
-        <HorizonProjectionChart days={chartDays} period={chartPeriod} onPeriodChange={setChartPeriod} onOpenDay={setSelectedDay} />
+        <HorizonProjectionChart
+          days={chartDays}
+          period={chartPeriod}
+          minimumReserve={planningSettings.minimumReserve}
+          dailyPlan={currentBudget > 0 ? currentDailyPlan : undefined}
+          onPeriodChange={setChartPeriod}
+          onOpenDay={setSelectedDay}
+        />
       ) : viewMode === "grid" ? (
         renderHeatmapGrid()
       ) : (
-        <FlatList
-          data={days}
-          keyExtractor={(item) => String(item.day)}
-          renderItem={renderDayItem}
-          showsVerticalScrollIndicator={false}
-          initialNumToRender={15}
-          maxToRenderPerBatch={10}
-          windowSize={10}
-          removeClippedSubviews={Platform.OS === "android"}
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          ListFooterComponent={<View style={{ height: 60 }} />}
-        />
+        <View style={styles.listWrapper}>
+          <View
+            style={[
+              styles.listColumnHeader,
+              { backgroundColor: colors.secondary, borderBottomColor: colors.border },
+            ]}
+          >
+            <View style={styles.listColDiaHeader}>
+              <Text style={[styles.listColHeaderText, { color: colors.mutedForeground }]}>Dia</Text>
+            </View>
+            <View style={styles.listColMovHeader}>
+              <Text style={[styles.listColHeaderText, { color: colors.mutedForeground }]}>Movimentações</Text>
+            </View>
+            <View style={styles.listColSaldoHeader}>
+              <Text style={[styles.listColHeaderText, { color: colors.mutedForeground }]}>Saldo previsto</Text>
+            </View>
+          </View>
+          <FlatList
+            data={days}
+            keyExtractor={(item) => String(item.day)}
+            renderItem={renderDayItem}
+            showsVerticalScrollIndicator={false}
+            initialNumToRender={15}
+            maxToRenderPerBatch={10}
+            windowSize={10}
+            removeClippedSubviews={Platform.OS === "android"}
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            ListFooterComponent={<View style={{ height: 60 }} />}
+          />
+        </View>
       )}
 
       {/* MODAL DE CONFIGURAÇÃO (Omitido por brevidade, mantém-se EXATAMENTE igual ao seu original) */}
@@ -1289,12 +1379,32 @@ export function HorizonteScreen() {
 }
 
 const styles = StyleSheet.create({
+  summaryActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+    marginTop: 8,
+    marginBottom: 10,
+  },
   summaryToggle: {
+    flex: 1,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginHorizontal: 20, marginTop: 8, marginBottom: 12, paddingHorizontal: 14, paddingVertical: 10,
+    paddingHorizontal: 14, paddingVertical: 10,
     minHeight: 48, borderRadius: 12, gap: 12,
   },
   summaryToggleText: { flex: 1, fontSize: 14, fontWeight: '600' },
+  quickSimulateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  quickSimulateText: { fontSize: 13, fontWeight: '700' },
   monthNav: {
     flexDirection: "row",
     alignItems: "center",
@@ -1408,6 +1518,34 @@ const styles = StyleSheet.create({
   todayCalloutTitle: { fontSize: 12, fontWeight: "800" },
   todayCalloutText: { fontSize: 11, lineHeight: 15 },
 
+  listWrapper: {
+    flex: 1,
+  },
+  listColumnHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 7,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  listColDiaHeader: {
+    width: 52,
+    alignItems: "center",
+  },
+  listColMovHeader: {
+    flex: 1,
+    paddingHorizontal: 10,
+  },
+  listColSaldoHeader: {
+    width: 110,
+    alignItems: "flex-end",
+    paddingHorizontal: 8,
+  },
+  listColHeaderText: {
+    fontSize: 10,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
   list: {
     flex: 1,
   },
@@ -1458,14 +1596,14 @@ const styles = StyleSheet.create({
     flexWrap: "nowrap",
   },
   indicatorText: { fontSize: 12, fontWeight: "500" },
-  miniBadge: {
-    width: 15,
-    height: 15,
-    borderRadius: 7.5,
+  plannedBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
   },
-  miniBadgeText: { color: "#FFF", fontSize: 8, fontWeight: "bold" },
+  plannedBadgeText: { fontSize: 10, fontWeight: "700" },
   savingBadge: {
     paddingHorizontal: 5,
     paddingVertical: 2,
@@ -1483,7 +1621,39 @@ const styles = StyleSheet.create({
   saldoTextLarge: { fontSize: 13, fontWeight: "700", textAlign: "right" },
 
   // 👉 ESTILOS DO NOVO GRID (HEATMAP)
-  gridWrapper: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
+  gridWrapper: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
+  heatmapLegend: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 10,
+    gap: 8,
+  },
+  heatmapLegendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  heatmapLegendSwatch: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heatmapLegendSymbol: {
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  heatmapLegendText: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
   gridHeader: {
     flexDirection: "row",
     borderBottomWidth: StyleSheet.hairlineWidth,

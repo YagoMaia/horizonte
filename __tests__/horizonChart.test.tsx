@@ -46,3 +46,25 @@ test('uses high-contrast primaryForeground on active period button and primaryTe
   expect(openLink.props.style.color).toBe(Colors.light.primaryText);
   expect(contrastRatio(openLink.props.style.color, Colors.light.card)).toBeGreaterThanOrEqual(4.5);
 });
+
+test('shows minimum reserve reference, reserve status badge, and daily plan chip when provided', () => {
+  const days = [
+    { fullDate: new Date(2026, 10, 5).toISOString(), balance: 2100 },
+    { fullDate: new Date(2026, 10, 15).toISOString(), balance: 900 },
+  ];
+  render(
+    <HorizonProjectionChart
+      days={days}
+      period={30}
+      minimumReserve={1500}
+      dailyPlan={80}
+      onPeriodChange={jest.fn()}
+      onOpenDay={jest.fn()}
+    />
+  );
+  expect(screen.getByText(/Reserva mínima/)).toBeTruthy();
+  expect(screen.getByText(/Meta:.*\/dia/)).toBeTruthy();
+  expect(screen.getByText('Acima da reserva')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Próximo dia'));
+  expect(screen.getByText('Abaixo da reserva')).toBeTruthy();
+});

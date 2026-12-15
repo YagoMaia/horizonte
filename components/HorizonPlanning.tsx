@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Platform, Switch, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Account, Transaction } from '@/constants/types';
@@ -17,11 +17,23 @@ import { Layout } from '@/constants/theme';
 interface Props {
   accounts: Account[]; selectedAccountIds: string[]; baseDays: PlanningDay[]; simulatedDays: PlanningDay[];
   scenario: Transaction[]; onScenario: (transactions: Transaction[]) => void; today: Date;
+  showInlineActions?: boolean;
+  openRequest?: { modal: 'scenario' | 'planning' | 'comparison'; seq: number } | null;
 }
 const parseMoney = (text: string) => Number(text.trim().replace(/\s/g, '').replace(',', '.'));
 const dateLabel = (date?: string) => date ? new Date(date).toLocaleDateString('pt-BR') : 'Não prevista';
 
-export function HorizonPlanning({ accounts, selectedAccountIds, baseDays, simulatedDays, scenario, onScenario, today }: Props) {
+export function HorizonPlanning({
+  accounts,
+  selectedAccountIds,
+  baseDays,
+  simulatedDays,
+  scenario,
+  onScenario,
+  today,
+  showInlineActions = true,
+  openRequest,
+}: Props) {
   const { colors } = useTheme();
   const { settings, save, ready } = usePlanningSettings();
   const [modal, setModal] = useState<'scenario' | 'planning' | 'comparison' | null>(null);
@@ -74,12 +86,27 @@ export function HorizonPlanning({ accounts, selectedAccountIds, baseDays, simula
       onScenario(txs); setModal(null);
     } catch (e) { setError((e as Error).message); }
   };
+  useEffect(() => {
+    if (!openRequest) return;
+    if (openRequest.modal === 'scenario') {
+      openScenario();
+    } else if (openRequest.modal === 'planning') {
+      openPlanning();
+    } else if (openRequest.modal === 'comparison') {
+      setModal('comparison');
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest?.seq]);
+
   const hintStyle = [styles.hint, { color: colors.mutedForeground }];
-  return <View style={styles.container}>
-    <View style={styles.actions}>
-      <AppButton label={scenario.length ? 'Editar simulação' : 'Simular'} icon="flask-outline" variant="secondary" onPress={openScenario} style={styles.action} />
-      <AppButton label="Planejamento" icon="options-outline" variant="ghost" onPress={openPlanning} disabled={!ready} style={styles.action} />
-    </View>
+  const hasVisibleBody = showInlineActions || scenario.length > 0 || (ready && !!plan.critical);
+  return <View style={hasVisibleBody ? styles.container : undefined}>
+    {showInlineActions && (
+      <View style={styles.actions}>
+        <AppButton label={scenario.length ? 'Editar simulação' : 'Simular'} icon="flask-outline" variant="secondary" onPress={openScenario} style={styles.action} />
+        <AppButton label="Planejamento" icon="options-outline" variant="ghost" onPress={openPlanning} disabled={!ready} style={styles.action} />
+      </View>
+    )}
     {scenario.length > 0 && <View style={[styles.status, { backgroundColor: colors.primarySoft }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Comparar simulação" onPress={() => setModal('comparison')} style={styles.statusLink}>
         <Ionicons name="flask-outline" size={18} color={colors.primaryText} />
