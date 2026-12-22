@@ -751,7 +751,7 @@ export function ReconciliationScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  container: { padding: Layout.page, gap: 16, paddingBottom: 40 },
+  container: { padding: Layout.page, gap: 16, paddingBottom: 88 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   headerText: { flex: 1, minWidth: 260, gap: 4 },
   headerActions: { flexDirection: 'row', gap: 8 },
@@ -764,7 +764,7 @@ const styles = StyleSheet.create({
   kpiGrid: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
   kpiCard: { flex: 1, minWidth: 160, gap: 4 },
   kpiLabel: { fontSize: 12, fontWeight: '600' },
-  kpiValue: { fontSize: 20, fontWeight: '800' },
+  kpiValue: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
   cardTitle: { fontSize: 16, fontWeight: '700' },
   cardDesc: { fontSize: 13, lineHeight: 19 },
   fieldLabel: { fontSize: 13, fontWeight: '600', marginTop: 4 },

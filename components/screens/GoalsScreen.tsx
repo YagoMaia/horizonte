@@ -97,7 +97,7 @@ export function GoalsScreen({
   if (goals.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <ScreenState
             kind="empty"
             title="Comece pela sua primeira meta"
@@ -119,7 +119,7 @@ export function GoalsScreen({
   // Goals list
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {message ? <FeedbackBanner message={message} /> : null}
         {/* Section title + Nova Meta button */}
         <View style={styles.sectionHeader}>
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 20,
-    paddingBottom: 32,
+    paddingBottom: 88,
     gap: 16,
   },
   sectionHeader: {
@@ -284,8 +284,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.4,
   },
   headerBtn: {
     flexDirection: 'row',

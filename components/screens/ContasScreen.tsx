@@ -220,17 +220,23 @@ export function ContasScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.accountsList}>
-          {accounts.map((acc) => {
+        {(() => {
+          const bankList = accounts.filter((a) => a.type !== 'cartao_credito');
+          const cardList = accounts.filter((a) => a.type === 'cartao_credito');
+          const renderAccountCard = (acc: Account) => {
             const typeLabel =
               ACCOUNT_TYPES.find((t) => t.value === acc.type)?.label ??
               acc.type;
+            const isCard = acc.type === 'cartao_credito';
             return (
               <View
                 key={acc.id}
                 style={[
                   styles.accountCard,
-                  { backgroundColor: colors.card, borderColor: colors.border },
+                  {
+                    backgroundColor: isCard ? colors.hero : colors.card,
+                    borderColor: isCard ? colors.heroBorder : colors.border,
+                  },
                 ]}
               >
                 <View style={[styles.accent, { backgroundColor: acc.color }]} />
@@ -258,15 +264,17 @@ export function ContasScreen() {
                       { color: colors.mutedForeground },
                     ]}
                   >
-                    {typeLabel}
+                    {isCard && acc.closingDay && acc.dueDay
+                      ? `${typeLabel} · Fecha ${acc.closingDay} / Vence ${acc.dueDay}`
+                      : typeLabel}
                   </Text>
                 </View>
                 <View style={styles.accountRight}>
-                  {acc.type === 'cartao_credito' ? (
+                  {isCard ? (
                     <Text
                       style={[
                         styles.accountBalance,
-                        { color: colors.mutedForeground },
+                        { color: colors.foreground },
                       ]}
                     >
                       Lim: {formatCurrency(acc.creditLimit || 0)}
@@ -312,8 +320,31 @@ export function ContasScreen() {
                 </View>
               </View>
             );
-          })}
-        </View>
+          };
+
+          return (
+            <View style={styles.accountsList}>
+              {bankList.length > 0 && (
+                <>
+                  {cardList.length > 0 && (
+                    <Text style={[styles.groupLabel, { color: colors.mutedForeground }]}>
+                      CONTAS BANCÁRIAS
+                    </Text>
+                  )}
+                  {bankList.map(renderAccountCard)}
+                </>
+              )}
+              {cardList.length > 0 && (
+                <>
+                  <Text style={[styles.groupLabel, { color: colors.mutedForeground, marginTop: bankList.length > 0 ? 8 : 0 }]}>
+                    CARTÕES DE CRÉDITO
+                  </Text>
+                  {cardList.map(renderAccountCard)}
+                </>
+              )}
+            </View>
+          );
+        })()}
       </ScrollView>
 
       <Modal
@@ -574,7 +605,7 @@ export function ContasScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 32, gap: 20 },
+  content: { padding: 20, paddingBottom: 88, gap: 18 },
   totalCard: { borderRadius: 22, borderWidth: 1, padding: 20, gap: 8 },
   totalLabel: {
     fontSize: 13,
@@ -592,7 +623,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionTitle: { fontSize: 16, fontWeight: '600' },
+  sectionTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.4 },
+  groupLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.7, marginLeft: 4 },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
