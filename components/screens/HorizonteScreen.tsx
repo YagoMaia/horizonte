@@ -754,13 +754,13 @@ export function HorizonteScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* STRIP DE RESUMO */}
+      {/* STRIP DE RESUMO (Editorial v2 warm hero surface) */}
       <View
         style={[
           styles.budgetCard,
           {
-            backgroundColor: colors.card,
-            borderBottomColor: colors.border,
+            backgroundColor: colors.hero,
+            borderBottomColor: colors.heroBorder,
           },
         ]}
       >
@@ -982,13 +982,14 @@ export function HorizonteScreen() {
             keyExtractor={(item) => String(item.day)}
             renderItem={renderDayItem}
             showsVerticalScrollIndicator={false}
-            initialNumToRender={15}
-            maxToRenderPerBatch={10}
+            initialNumToRender={16}
+            maxToRenderPerBatch={12}
+            updateCellsBatchingPeriod={30}
             windowSize={10}
-            removeClippedSubviews={Platform.OS === "android"}
+            removeClippedSubviews={false}
             style={styles.list}
             contentContainerStyle={styles.listContent}
-            ListFooterComponent={<View style={{ height: 60 }} />}
+            ListFooterComponent={<View style={{ height: 88 }} />}
           />
         </View>
       )}

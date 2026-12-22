@@ -8,9 +8,13 @@ files:
   - dist/desktop/**/*
   - dist/mcp/**/*
   - dist-web/**/*
+  - assets/images/icon.ico
   - assets/images/icon.png
   - package.json
   - "!node_modules/**/*"
+asarUnpack:
+  - assets/images/icon.ico
+  - assets/images/icon.png
 extraMetadata:
   main: dist/desktop/main.js
   description: Horizonte — Gestão Financeira Pessoal e Projeção de Fluxo de Caixa
@@ -23,7 +27,7 @@ win:
     - target: portable
       arch:
         - x64
-  icon: assets/images/icon.png
+  icon: assets/images/icon.ico
   signAndEditExecutable: false
 nsis:
   oneClick: false

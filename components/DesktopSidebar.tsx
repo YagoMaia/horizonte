@@ -68,15 +68,21 @@ export const DesktopSidebar = React.memo(function DesktopSidebar({
         style={[
           styles.navItem,
           {
-            backgroundColor: selected ? colors.primarySoft : 'transparent',
+            backgroundColor: selected ? colors.hero : 'transparent',
             borderColor: selected ? colors.heroBorder : 'transparent',
           },
         ]}
         onPress={() => onTabChange(item.id)}
       >
+        <View
+          style={[
+            styles.activeIndicator,
+            { backgroundColor: selected ? colors.primary : 'transparent' },
+          ]}
+        />
         <Ionicons
           name={selected ? item.activeIcon : item.icon}
-          size={19}
+          size={18}
           color={selected ? colors.primaryText : colors.mutedForeground}
         />
         <Text
@@ -104,7 +110,7 @@ export const DesktopSidebar = React.memo(function DesktopSidebar({
     <View
       style={[
         styles.sidebar,
-        { backgroundColor: colors.card, borderRightColor: colors.border },
+        { backgroundColor: colors.secondary, borderRightColor: colors.border },
       ]}
     >
       {/* Brand Header */}
@@ -240,9 +246,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     minHeight: 42,
-    paddingHorizontal: 12,
+    paddingLeft: 8,
+    paddingRight: 12,
     borderRadius: 12,
     borderWidth: 1,
+  },
+  activeIndicator: {
+    width: 3,
+    height: 18,
+    borderRadius: 2,
   },
   navLabel: {
     flex: 1,

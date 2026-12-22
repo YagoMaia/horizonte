@@ -34,17 +34,24 @@ export function HorizonProjectionChart({
   const hasReserve = minimumReserve > 0;
   const low = Math.min(0, ...days.map(day => day.balance), ...(hasReserve ? [minimumReserve] : []));
   const high = Math.max(0, ...days.map(day => day.balance), ...(hasReserve ? [minimumReserve] : []));
-  const padding = Math.max((high - low) * 0.1, 1);
+  const padding = Math.max((high - low) * 0.14, 1);
   const bottom = low - padding;
   const top = high + padding;
   const left = 64;
-  const right = Math.max(left + 1, width - 12);
-  const chartTop = 16;
-  const chartBottom = 206;
+  const right = Math.max(left + 1, width - 14);
+  const chartTop = 20;
+  const chartBottom = 204;
   const x = (index: number) => left + index / Math.max(1, days.length - 1) * (right - left);
   const y = (balance: number) => chartTop + (top - balance) / (top - bottom) * (chartBottom - chartTop);
   const zeroOffset = (top / (top - bottom)) * 100;
   const ink = (balance: number) => balance < 0 ? colors.destructive : colors.success;
+
+  // Evita rótulos achatados ou sobrepostos no eixo Y quando 0 fica muito próximo de high ou low.
+  const yAxisTicks = [high, 0, low].filter((value, index, values) => {
+    if (values.indexOf(value) !== index) return false;
+    if (value !== 0) return true;
+    return Math.abs(y(0) - y(high)) >= 22 && Math.abs(y(0) - y(low)) >= 22;
+  });
 
   const polylinePoints = days.map((day, index) => `${x(index)},${y(day.balance)}`).join(' ');
   const areaPoints = days.length > 1
@@ -86,8 +93,17 @@ export function HorizonProjectionChart({
       {!selected || !minimum || !last ? <Text style={{ color: colors.mutedForeground }}>Sem dados para este período.</Text> : <>
         <View style={styles.periodInfoRow}>
           <Text style={[styles.caption, { color: colors.mutedForeground }]}>{dateLabel(days[0].fullDate)} a {dateLabel(last.fullDate)}</Text>
+        </View>
+        {/* Legendas dedicadas fora do SVG: garante leitura limpa sem texto achatado sobre a curva */}
+        <View style={styles.legendStrip}>
+          <View style={[styles.legendChip, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.legendDot, { backgroundColor: ink(minimum.balance) }]} />
+            <Text style={[styles.legendText, { color: colors.foreground }]}>
+              Mínimo: {formatCurrency(minimum.balance)} ({dateLabel(minimum.fullDate).slice(0, 5)})
+            </Text>
+          </View>
           {hasReserve && (
-            <View style={[styles.reserveLegend, { backgroundColor: colors.warningLight }]}>
+            <View style={[styles.reserveLegend, { backgroundColor: colors.warningLight, borderColor: colors.warning + '40' }]}>
               <View style={[styles.reserveDash, { borderColor: colors.warning }]} />
               <Text style={[styles.reserveLegendText, { color: colors.warning }]}>
                 Reserva mínima: {formatCurrency(minimumReserve)}
@@ -115,24 +131,40 @@ export function HorizonProjectionChart({
           </View>
 
           <View onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-            <Svg width={width} height={236} accessible={false}>
+            <Svg width={width} height={240} accessible={false}>
               <Defs>
-                <LinearGradient id="horizonBalance" x1="0" y1="16" x2="0" y2="206" gradientUnits="userSpaceOnUse">
+                <LinearGradient id="horizonBalance" x1="0" y1={chartTop} x2="0" y2={chartBottom} gradientUnits="userSpaceOnUse">
                   <Stop offset={`${zeroOffset}%`} stopColor={colors.success} />
                   <Stop offset={`${zeroOffset}%`} stopColor={colors.destructive} />
                 </LinearGradient>
-                <LinearGradient id="horizonArea" x1="0" y1="16" x2="0" y2="206" gradientUnits="userSpaceOnUse">
+                <LinearGradient id="horizonArea" x1="0" y1={chartTop} x2="0" y2={chartBottom} gradientUnits="userSpaceOnUse">
                   <Stop offset="0%" stopColor={allNegative ? colors.destructive : colors.success} stopOpacity={0.2} />
                   <Stop offset="100%" stopColor={allNegative ? colors.destructive : colors.success} stopOpacity={0.01} />
                 </LinearGradient>
               </Defs>
               {[high, 0, low].filter((value, index, values) => values.indexOf(value) === index).map(value => (
-                <React.Fragment key={value}>
-                  <Line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke={value === 0 ? colors.mutedForeground : colors.border} strokeDasharray="4 4" />
-                  <SvgText x={left - 6} y={y(value) + 4} textAnchor="end" fontSize={11} fontWeight="600" fill={colors.secondaryForeground}>
-                    {new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}
-                  </SvgText>
-                </React.Fragment>
+                <Line
+                  key={`grid-${value}`}
+                  x1={left}
+                  x2={right}
+                  y1={y(value)}
+                  y2={y(value)}
+                  stroke={value === 0 ? colors.mutedForeground : colors.border}
+                  strokeDasharray="4 4"
+                />
+              ))}
+              {yAxisTicks.map(value => (
+                <SvgText
+                  key={`tick-${value}`}
+                  x={left - 8}
+                  y={y(value) + 4}
+                  textAnchor="end"
+                  fontSize={11}
+                  fontWeight="600"
+                  fill={colors.secondaryForeground}
+                >
+                  {new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}
+                </SvgText>
               ))}
               {hasReserve && (
                 <Line
@@ -145,14 +177,14 @@ export function HorizonProjectionChart({
                   strokeDasharray="6 4"
                 />
               )}
-              <SvgText x={left} y={11} fontSize={11} fontWeight="600" fill={colors.secondaryForeground}>R$</SvgText>
+              <SvgText x={left} y={13} fontSize={11} fontWeight="600" fill={colors.secondaryForeground}>R$</SvgText>
               {areaPoints ? <Polygon points={areaPoints} fill="url(#horizonArea)" /> : null}
               <Polyline points={polylinePoints} fill="none" stroke="url(#horizonBalance)" strokeWidth={2.5} />
-              <Circle cx={x(days.indexOf(minimum))} cy={y(minimum.balance)} r={4} fill={ink(minimum.balance)} />
-              <Line x1={x(selectedIndex)} x2={x(selectedIndex)} y1={16} y2={206} stroke={colors.mutedForeground} strokeDasharray="3 3" />
-              <Circle cx={x(selectedIndex)} cy={y(selected.balance)} r={5} fill={ink(selected.balance)} stroke={colors.card} strokeWidth={2} />
+              <Circle cx={x(days.indexOf(minimum))} cy={y(minimum.balance)} r={4.5} fill={ink(minimum.balance)} stroke={colors.card} strokeWidth={1.5} />
+              <Line x1={x(selectedIndex)} x2={x(selectedIndex)} y1={chartTop} y2={chartBottom} stroke={colors.mutedForeground} strokeDasharray="3 3" />
+              <Circle cx={x(selectedIndex)} cy={y(selected.balance)} r={5.5} fill={ink(selected.balance)} stroke={colors.card} strokeWidth={2} />
               {[0, Math.floor((days.length - 1) / 2), days.length - 1].filter((v, i, a) => a.indexOf(v) === i).map(index => (
-                <SvgText key={index} x={x(index)} y={228} textAnchor={index === 0 ? 'start' : index === days.length - 1 ? 'end' : 'middle'} fontSize={11} fontWeight="500" fill={colors.secondaryForeground}>
+                <SvgText key={index} x={x(index)} y={230} textAnchor={index === 0 ? 'start' : index === days.length - 1 ? 'end' : 'middle'} fontSize={11} fontWeight="500" fill={colors.secondaryForeground}>
                   {dateLabel(days[index].fullDate).slice(0, 5)}
                 </SvgText>
               ))}
@@ -200,9 +232,29 @@ const styles = StyleSheet.create({
   metaChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
   metaChipText: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   periodInfoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  reserveLegend: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  legendStrip: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  legendChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { fontSize: 11.5, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  reserveLegend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   reserveDash: { width: 12, borderBottomWidth: 2, borderStyle: 'dashed' },
-  reserveLegendText: { fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  reserveLegendText: { fontSize: 11.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
   calloutCard: {
     flexDirection: 'row',
     alignItems: 'center',

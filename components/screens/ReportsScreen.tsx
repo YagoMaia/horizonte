@@ -144,6 +144,24 @@ function VisaoGeralTab() {
         </TouchableOpacity>
       </View>
 
+      {/* Hero Editorial de Performance */}
+      <View style={[vStyles.heroCard, { backgroundColor: colors.hero, borderColor: colors.heroBorder }]}>
+        <Text style={[vStyles.heroLabel, { color: colors.heroMuted }]}>Performance · {periodLabel}</Text>
+        <Text
+          style={[
+            vStyles.heroValue,
+            { color: stats.performance >= 0 ? colors.heroSuccess : colors.destructive },
+          ]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {formatCurrency(stats.performance)}
+        </Text>
+        <Text style={[vStyles.heroStatus, { color: colors.heroMuted }]}>
+          {stats.performance >= 0 ? 'Sobrou dinheiro no período' : 'Faltou dinheiro no período'} · {stats.economizadoPercent.toFixed(0)}% economizado
+        </Text>
+      </View>
+
       {/* Indicadores */}
       <Text style={[vStyles.sectionTitle, { color: colors.mutedForeground }]}>Cálculos do período</Text>
       <View style={[vStyles.statsContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -346,13 +364,17 @@ const styles = StyleSheet.create({
 // ────────────────────────────────────────────────────────────────────────────────
 
 const vStyles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 12 },
-  segmented: { flexDirection: 'row', borderRadius: 10, padding: 3 },
-  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
+  content: { padding: 20, paddingBottom: 88, gap: 14 },
+  heroCard: { borderRadius: 20, borderWidth: 1, padding: 18, gap: 4 },
+  heroLabel: { fontSize: 12, fontWeight: '600' },
+  heroValue: { fontSize: 30, fontWeight: '800', letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
+  heroStatus: { fontSize: 12, fontWeight: '500', marginTop: 2 },
+  segmented: { flexDirection: 'row', borderRadius: 12, padding: 4 },
+  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center' },
   segBtnText: { fontSize: 13, fontWeight: '600' },
   periodNav: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 12, paddingVertical: 12, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12, paddingVertical: 12, borderRadius: 16, borderWidth: 1,
   },
   periodTitle: { fontSize: 16, fontWeight: '700' },
   navBtn: { padding: 4 },
@@ -373,7 +395,7 @@ const vStyles = StyleSheet.create({
 
 const rStyles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
+  content: { padding: 20, paddingBottom: 88 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12 },
   loadingText: { fontSize: 14, fontWeight: '500' },
   emptyText: { fontSize: 15, fontWeight: '500', textAlign: 'center' },

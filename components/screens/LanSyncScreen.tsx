@@ -89,6 +89,7 @@ function DesktopLanSyncView() {
     <ScrollView
       style={[styles.screen, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerBlock}>
         <Text style={[styles.title, { color: colors.foreground }]}>Sync Wi-Fi com Celular</Text>
@@ -371,6 +372,7 @@ function MobileLanSyncView() {
     <ScrollView
       style={[styles.screen, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerBlock}>
         <Text style={[styles.title, { color: colors.foreground }]}>Sync Wi-Fi com Desktop</Text>
@@ -683,7 +685,7 @@ export function LanSyncScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  container: { padding: Layout.page, gap: 16, paddingBottom: 40 },
+  container: { padding: Layout.page, gap: 16, paddingBottom: 88 },
   headerBlock: { gap: 4 },
   title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
   subtitle: { fontSize: 13, lineHeight: 19 },

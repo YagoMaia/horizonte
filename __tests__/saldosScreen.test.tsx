@@ -92,4 +92,34 @@ test('switches between Débito, Crédito, and Todos via inline quick-filter pill
   expect(screen.getByRole('button', { name: 'Todos' }).props.accessibilityState.selected).toBe(true);
   expect(screen.getByText('Mercado Débito')).toBeTruthy();
   expect(screen.getByText('Notebook Crédito')).toBeTruthy();
+  expect(screen.getByText('Em aberto')).toBeTruthy();
+  expect(screen.getByText('Conta')).toBeTruthy();
+  expect(screen.getByText('Cartão')).toBeTruthy();
+});
+
+test('passes all monthly transactions directly to FlatList without mid-scroll 20-item slicing', () => {
+  const manyTransactions: Transaction[] = Array.from({ length: 30 }, (_, idx) => ({
+    id: `tx-many-${idx}`,
+    description: `Despesa ${idx + 1}`,
+    amount: 10 + idx,
+    type: 'despesa',
+    date: currentIso,
+    accountId: 'acc-1',
+    paid: true,
+    recurrence: 'unica',
+    paymentMethod: 'debito',
+  }));
+  const prevTxs = mockStore.transactions;
+  const prevIdx = mockStore.transactionIndexes;
+  mockStore.transactions = manyTransactions;
+  mockStore.transactionIndexes = buildTransactionIndexes(manyTransactions);
+  try {
+    const view = render(<SaldosScreen savingsGoals={mockGoalsBridge} />);
+    const flatList = view.UNSAFE_getByType(require('react-native').FlatList);
+    expect(flatList.props.data).toHaveLength(30);
+    expect(flatList.props.removeClippedSubviews).toBe(false);
+  } finally {
+    mockStore.transactions = prevTxs;
+    mockStore.transactionIndexes = prevIdx;
+  }
 });

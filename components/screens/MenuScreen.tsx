@@ -541,7 +541,7 @@ export function MenuScreen({ onNavigate, trips = [], onCreateTrip, onAddTripExpe
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 32, gap: 12 },
+  content: { padding: 20, paddingBottom: 88, gap: 12 },
   shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   shortcut: { flexGrow: 1, flexBasis: '45%', padding: 16, borderRadius: 18, borderWidth: 1, gap: 8 },
   shortcutTitle: { fontSize: 16, fontWeight: '700', marginTop: 4 },

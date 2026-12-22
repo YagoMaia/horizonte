@@ -118,12 +118,13 @@ export function ViagensScreen({ trips, createTrip, updateTrip, onTripPress, edit
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
+        <Text style={[styles.title, { color: colors.foreground }]}>Minhas Viagens</Text>
         <AppButton label="Nova" accessibilityLabel="Nova viagem" icon="add"
           onPress={() => { setTripToEdit(undefined); setIsFormVisible(true); }} />
       </View>
 
       {trips.length === 0 ? (
-        <ScrollView contentContainerStyle={styles.emptyScroll}>
+        <ScrollView contentContainerStyle={styles.emptyScroll} showsVerticalScrollIndicator={false}>
           <ScreenState title="Para onde vamos?"
             description="Planeje os gastos antes de fazer as malas. Sua próxima aventura começa aqui."
             image={require('../../assets/images/illustrations/trips-empty.png')}
@@ -134,6 +135,8 @@ export function ViagensScreen({ trips, createTrip, updateTrip, onTripPress, edit
           data={trips}
           keyExtractor={(item) => item.id}
           renderItem={renderTrip}
+          showsVerticalScrollIndicator={false}
+          removeClippedSubviews={false}
           contentContainerStyle={styles.listContent}
         />
       )}
@@ -165,8 +168,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: '700',
+    letterSpacing: -0.4,
   },
   addButton: {
     flexDirection: 'row',
@@ -181,8 +185,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   listContent: {
-    padding: 20,
-    gap: 16,
+    paddingHorizontal: 20,
+    paddingBottom: 88,
+    gap: 14,
   },
   tripCard: {
     padding: 16,

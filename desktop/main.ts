@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron';
 import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
@@ -228,10 +228,33 @@ function registerIpcHandlers() {
   ipcMain.handle('sync:revokePairing', () => lanSyncServer.revokePairing());
 }
 
+function resolveAppIcon(appRoot: string) {
+  const unpackedRoot = appRoot.replace(/app\.asar$/i, 'app.asar.unpacked');
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          path.join(unpackedRoot, 'assets/images/icon.ico'),
+          path.join(appRoot, 'assets/images/icon.ico'),
+          path.join(unpackedRoot, 'assets/images/icon.png'),
+          path.join(appRoot, 'assets/images/icon.png'),
+        ]
+      : [
+          path.join(unpackedRoot, 'assets/images/icon.png'),
+          path.join(appRoot, 'assets/images/icon.png'),
+        ];
+
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) continue;
+    const img = nativeImage.createFromPath(candidate);
+    if (!img.isEmpty()) return img;
+  }
+  return undefined;
+}
+
 async function createWindow() {
   const isDev = process.argv.includes('--dev') || !!process.env.ELECTRON_START_URL;
   const appRoot = app.isPackaged ? app.getAppPath() : path.resolve(__dirname, '../..');
-  const iconPath = path.join(appRoot, 'assets/images/icon.png');
+  const appIcon = resolveAppIcon(appRoot);
 
   mainWindow = new BrowserWindow({
     width: 1320,
@@ -239,7 +262,8 @@ async function createWindow() {
     minWidth: 960,
     minHeight: 680,
     title: 'Horizonte — Gestão Financeira',
-    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    icon: appIcon,
+    autoHideMenuBar: true,
     backgroundColor: '#F7F4EF',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -248,6 +272,11 @@ async function createWindow() {
       sandbox: true,
     },
   });
+
+  if (appIcon) {
+    mainWindow.setIcon(appIcon);
+  }
+  mainWindow.setMenuBarVisibility(false);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
@@ -266,6 +295,10 @@ async function createWindow() {
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+}
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.horizonte.desktop');
 }
 
 app.whenReady().then(async () => {

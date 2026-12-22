@@ -522,10 +522,11 @@ export function OrcamentoScreen() {
             onEdit={setPickerItem}
           />
         )}
-        initialNumToRender={12}
-        maxToRenderPerBatch={8}
-        windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
+        initialNumToRender={16}
+        maxToRenderPerBatch={12}
+        updateCellsBatchingPeriod={30}
+        windowSize={9}
+        removeClippedSubviews={false}
         ListHeaderComponent={(
           <>
       {/* ── Cabeçalho com seletor de mês ── */}
@@ -570,15 +571,15 @@ export function OrcamentoScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* ── Renda de referência ── */}
-      <View style={[styles.incomeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      {/* ── Renda de referência (Editorial v2 hero surface) ── */}
+      <View style={[styles.incomeCard, { backgroundColor: colors.hero, borderColor: colors.heroBorder }]}>
         {/* Top Header Row */}
         <View style={styles.incomeCardHeader}>
           <View style={styles.incomeCardTitleRow}>
             <View style={[styles.incomeIconWrap, { backgroundColor: colors.successLight }]}>
               <Ionicons name="cash-outline" size={16} color={colors.success} />
             </View>
-            <Text style={[styles.incomeLabel, { color: colors.mutedForeground }]}>
+            <Text style={[styles.incomeLabel, { color: colors.heroMuted }]}>
               {incomeSummary.total > 0
                 ? isFutureMonth ? 'Receitas previstas' : 'Receitas do mês'
                 : 'Total de referência'}
@@ -602,22 +603,22 @@ export function OrcamentoScreen() {
         </View>
 
         {/* Big Amount */}
-        <Text style={[styles.incomeValue, { color: colors.foreground }]}>
+        <Text style={[styles.incomeValue, { color: colors.heroForeground }]}>
           {fmt(referenceIncome)}
         </Text>
 
         {/* Breakdown de recebido vs a receber (se houver divisão no mês) */}
         {incomeSummary.total > 0 && incomeSummary.pending > 0 && incomeSummary.paid > 0 && (
-          <View style={[styles.incomeBreakdownRow, { borderTopColor: colors.border }]}>
+          <View style={[styles.incomeBreakdownRow, { borderTopColor: colors.heroBorder }]}>
             <View style={styles.incomeBreakdownItem}>
               <View style={[styles.incomeDot, { backgroundColor: colors.success }]} />
-              <Text style={[styles.incomeBreakdownText, { color: colors.mutedForeground }]}>
+              <Text style={[styles.incomeBreakdownText, { color: colors.heroMuted }]}>
                 {fmt(incomeSummary.paid)} recebido
               </Text>
             </View>
             <View style={styles.incomeBreakdownItem}>
               <View style={[styles.incomeDot, { backgroundColor: colors.warning }]} />
-              <Text style={[styles.incomeBreakdownText, { color: colors.mutedForeground }]}>
+              <Text style={[styles.incomeBreakdownText, { color: colors.heroMuted }]}>
                 {fmt(incomeSummary.pending)} a receber
               </Text>
             </View>
@@ -781,7 +782,7 @@ export function OrcamentoScreen() {
             </Text>
           </View>
         )}
-        ListFooterComponent={<View style={{ height: 32 }} />}
+        ListFooterComponent={<View style={{ height: 84 }} />}
       />
 
       <CategoryPickerModal
@@ -827,7 +828,7 @@ const styles = StyleSheet.create({
   currentMonthBadgeText: { fontSize: 11, fontWeight: '600' },
 
   incomeCard: {
-    borderRadius: 14, borderWidth: 1, padding: 14, marginBottom: 14,
+    borderRadius: 20, borderWidth: 1, padding: 18, marginBottom: 14,
   },
   incomeCardHeader: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

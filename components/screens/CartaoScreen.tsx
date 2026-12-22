@@ -111,6 +111,78 @@ interface CartaoScreenProps {
   initialCardId?: string;
 }
 
+interface CardInvoiceRowProps {
+  tx: Transaction;
+  cardName?: string;
+  colors: ThemeColors;
+  onPress: (tx: Transaction) => void;
+}
+
+const CardInvoiceRow = React.memo(function CardInvoiceRow({
+  tx,
+  cardName,
+  colors,
+  onPress,
+}: CardInvoiceRowProps) {
+  const visuals = getTransactionVisuals(tx.type, colors);
+  const handlePress = useCallback(() => onPress(tx), [onPress, tx]);
+
+  return (
+    <TouchableOpacity
+      style={[styles.txItem, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onPress={handlePress}
+      activeOpacity={0.75}
+    >
+      <View style={[styles.txIcon, { backgroundColor: visuals.bgColor }]}>
+        <Ionicons name={visuals.icon as any} size={18} color={visuals.color} />
+      </View>
+      <View style={styles.txInfo}>
+        <View style={styles.txTitleRow}>
+          <Text style={[styles.txDesc, { color: colors.foreground }]} numberOfLines={1}>
+            {tx.description}
+          </Text>
+          {tx.totalInstallments && tx.totalInstallments > 1 ? (
+            <View style={[styles.installmentBadge, { backgroundColor: colors.primarySoft }]}>
+              <Text style={[styles.installmentBadgeText, { color: colors.primaryText }]}>
+                {tx.installmentNumber}/{tx.totalInstallments}x
+              </Text>
+            </View>
+          ) : (
+            <View style={[styles.installmentBadge, { backgroundColor: colors.secondary }]}>
+              <Text style={[styles.installmentBadgeText, { color: colors.mutedForeground }]}>
+                À vista
+              </Text>
+            </View>
+          )}
+        </View>
+        <View style={styles.txMetaRow}>
+          <Text style={[styles.txDate, { color: colors.mutedForeground }]} numberOfLines={1}>
+            {formatDateShort(tx.date)}{cardName ? ` • ${cardName}` : ''}
+          </Text>
+          <View
+            style={[
+              styles.txPaidPill,
+              { backgroundColor: tx.paid ? colors.successLight : colors.warningLight },
+            ]}
+          >
+            <Text
+              style={[
+                styles.txPaidPillText,
+                { color: tx.paid ? colors.success : colors.warning },
+              ]}
+            >
+              {tx.paid ? 'Pago' : 'Em aberto'}
+            </Text>
+          </View>
+        </View>
+      </View>
+      <Text style={[styles.txAmount, { color: visuals.color }]}>
+        {visuals.prefix}{formatCurrency(tx.amount)}
+      </Text>
+    </TouchableOpacity>
+  );
+});
+
 export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps) {
   const { colors } = useTheme();
   const {
@@ -507,48 +579,239 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
     setIsSimModalOpen(true);
   };
 
-  const renderTransaction = useCallback(({ item: tx }: { item: Transaction }) => {
-    const visuals = getTransactionVisuals(tx.type, colors);
-    const txCard = isAll ? accounts.find((a: Account) => a.id === tx.accountId) : null;
+  const accountsById = useMemo(() => {
+    const map = new Map<string, Account>();
+    accounts.forEach((a: Account) => map.set(a.id, a));
+    return map;
+  }, [accounts]);
 
+  const handleOpenTxOptions = useCallback((tx: Transaction) => {
+    setSelectedTx(tx);
+    setOptionsModalVisible(true);
+  }, []);
+
+  const renderTransaction = useCallback(({ item: tx }: { item: Transaction }) => {
+    const txCardName = isAll ? accountsById.get(tx.accountId)?.name : undefined;
     return (
-      <TouchableOpacity
-        style={[styles.txItem, { borderBottomColor: colors.border }]}
-        onPress={() => { setSelectedTx(tx); setOptionsModalVisible(true); }}
-        activeOpacity={0.7}
-      >
-        <View style={[styles.txIcon, { backgroundColor: visuals.bgColor }]}>
-          <Ionicons name={visuals.icon as any} size={18} color={visuals.color} />
-        </View>
-        <View style={styles.txInfo}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={[styles.txDesc, { color: colors.foreground }]} numberOfLines={1}>{tx.description}</Text>
-            {tx.paid && <Ionicons name='checkmark-circle' size={14} color={colors.success} />}
-            {tx.totalInstallments && tx.totalInstallments > 1 ? (
-              <View style={[styles.installmentBadge, { backgroundColor: colors.primarySoft }]}>
-                <Text style={[styles.installmentBadgeText, { color: colors.primaryText }]}>
-                  {tx.installmentNumber}/{tx.totalInstallments}x
-                </Text>
-              </View>
-            ) : (
-              <View style={[styles.installmentBadge, { backgroundColor: colors.secondary }]}>
-                <Text style={[styles.installmentBadgeText, { color: colors.mutedForeground }]}>
-                  À vista
-                </Text>
-              </View>
-            )}
-          </View>
-          <Text style={[styles.txDate, { color: colors.mutedForeground }]}>
-            {formatDateShort(tx.date)} {isAll && txCard ? `• ${txCard.name}` : ''}
-          </Text>
-        </View>
-        <Text style={[styles.txAmount, { color: visuals.color }]}>{visuals.prefix}{formatCurrency(tx.amount)}</Text>
-      </TouchableOpacity>
+      <CardInvoiceRow
+        tx={tx}
+        cardName={txCardName}
+        colors={colors}
+        onPress={handleOpenTxOptions}
+      />
     );
-  }, [colors, isAll, accounts]);
+  }, [colors, isAll, accountsById, handleOpenTxOptions]);
 
   const statusConfig = useMemo(() => getStatusConfig(colors), [colors]);
   const statusCfg = statusConfig[invoiceStatus] || statusConfig['ZERADA'];
+
+  const listHeader = useMemo(() => {
+    if (!selectedCard) return null;
+    return (
+      <View style={{ gap: 16, paddingBottom: 14 }}>
+        {/* Month navigator */}
+        <View style={styles.monthNav}>
+          <TouchableOpacity onPress={() => setMonthOffset((m) => m - 1)} style={styles.navBtn}>
+            <Ionicons name='chevron-back' size={24} color={colors.foreground} />
+          </TouchableOpacity>
+          <View style={{ alignItems: 'center' }}>
+            <Text style={[styles.monthTitle, { color: colors.foreground }]}>{MONTH_NAMES[targetMonth]} {targetYear}</Text>
+          </View>
+          <TouchableOpacity onPress={() => setMonthOffset((m) => m + 1)} style={styles.navBtn}>
+            <Ionicons name='chevron-forward' size={24} color={colors.foreground} />
+          </TouchableOpacity>
+        </View>
+
+        {/* ─── Card Visual ──────────────────────────────────────── */}
+        <View style={[styles.cardVisual, { backgroundColor: selectedCard.color }]}>
+          <View style={styles.cardHeader}>
+            <Ionicons name={selectedCard.icon as any} size={28} color="#FFF" />
+            <Text style={styles.cardBrand}>{selectedCard.name.toUpperCase()}</Text>
+          </View>
+
+          <View style={styles.cardBody}>
+            <Text style={styles.cardLabel}>
+              {!isAll && selectedCard.closingDay && selectedCard.dueDay
+                ? `Fecha dia ${selectedCard.closingDay} · Vence dia ${selectedCard.dueDay}`
+                : !isAll && selectedCard.dueDay
+                  ? `${MONTH_NAMES[targetMonth]} ${targetYear} · Vence dia ${selectedCard.dueDay}`
+                  : 'Valor total da fatura'}
+            </Text>
+            <Text style={styles.cardAmount}>{formatCurrency(totalInvoice)}</Text>
+
+            <View style={styles.limitContainer}>
+              <View style={styles.limitBarBackground}>
+                <View style={[styles.limitBarFill, { width: `${limitUsagePercent}%`, backgroundColor: 'rgba(255,255,255,0.92)' }]} />
+              </View>
+              <View style={styles.limitInfo}>
+                <View>
+                  <Text style={styles.limitValue}>{formatCurrency(globalPendingDebt)}</Text>
+                  <Text style={styles.limitLabel}>Utilizado</Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.limitValue}>{formatCurrency(availableLimit)}</Text>
+                  <Text style={styles.limitLabel}>Disponível</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.cardFooter}>
+            <View style={styles.chip} />
+            <View style={[styles.cardStatus, { backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.28)' }]}>
+              <Ionicons name={statusCfg.icon} size={13} color="#FFF" />
+              <Text style={[styles.cardStatusText, { color: '#FFF' }]}>
+                {invoiceStatus === 'ABERTA' ? 'FATURA EM ABERTO' : `FATURA ${invoiceStatus}`}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* ─── Action Buttons (side-by-side right below card) ───── */}
+        {!isAll && (
+          <View style={styles.actionButtonsRow}>
+            <TouchableOpacity
+              style={[
+                styles.secondaryActionBtn,
+                {
+                  backgroundColor: globalPendingDebt > 0 ? colors.card : colors.secondary,
+                  borderColor: globalPendingDebt > 0 ? colors.border : 'transparent',
+                },
+              ]}
+              disabled={globalPendingDebt <= 0}
+              onPress={handleOpenAnticipate}
+              accessibilityRole="button"
+            >
+              <Ionicons name="flash-outline" size={18} color={globalPendingDebt > 0 ? colors.foreground : colors.mutedForeground} />
+              <Text style={[styles.payButtonText, { color: globalPendingDebt > 0 ? colors.foreground : colors.mutedForeground }]}>
+                Antecipar
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.payButton,
+                { backgroundColor: pendingInvoice > 0 ? colors.primary : colors.secondary, flex: 1 },
+              ]}
+              disabled={pendingInvoice <= 0}
+              onPress={handlePayInvoice}
+              accessibilityRole="button"
+            >
+              <Ionicons
+                name={pendingInvoice > 0 ? 'wallet-outline' : 'checkmark-circle-outline'}
+                size={18}
+                color={pendingInvoice > 0 ? colors.primaryForeground : colors.mutedForeground}
+              />
+              <Text style={[styles.payButtonText, { color: pendingInvoice > 0 ? colors.primaryForeground : colors.mutedForeground }]}>
+                {pendingInvoice > 0 ? 'Pagar fatura' : 'Fatura paga'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* ─── Invoice Status Detail Card ───────────────────────── */}
+        <InvoiceStatusCard
+          status={invoiceStatus}
+          totalInvoice={totalInvoice}
+          pendingInvoice={pendingInvoice}
+          colors={colors}
+          selectedCard={selectedCard}
+        />
+
+        {/* ─── Invoice Timeline (only for single card) ──────────── */}
+        {!isAll && invoiceTimeline.length > 0 && (
+          <View style={[styles.timelineContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.sectionTitle, { color: colors.mutedForeground, marginBottom: 12 }]}>LINHA DO TEMPO</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {invoiceTimeline.map((item, idx) => {
+                const cfg = statusConfig[item.status] || statusConfig['ZERADA'];
+                const isCurrent = item.offset === monthOffset;
+                return (
+                  <TouchableOpacity
+                    key={idx}
+                    onPress={() => setMonthOffset(item.offset)}
+                    style={[
+                      styles.timelineItem,
+                      {
+                        backgroundColor: isCurrent ? cfg.softBg : colors.secondary,
+                        borderColor: isCurrent ? cfg.color : colors.border,
+                        borderWidth: isCurrent ? 2 : StyleSheet.hairlineWidth,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.timelineMonth, { color: isCurrent ? cfg.color : colors.mutedForeground }]}>
+                      {MONTH_ABBR[item.month]}
+                    </Text>
+                    <Ionicons name={cfg.icon} size={18} color={isCurrent ? cfg.color : colors.mutedForeground} />
+                    <Text style={[styles.timelineAmount, { color: item.total > 0 ? colors.destructive : colors.mutedForeground }]}>
+                      {item.total > 0 ? formatCurrency(item.total) : 'Zerada'}
+                    </Text>
+                    {item.pending > 0 && (
+                      <View style={[styles.timelinePendingDot, { backgroundColor: colors.warning }]} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* ─── Simulation Button ───────────────────────────────── */}
+        <TouchableOpacity
+          style={[styles.simButton, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
+          onPress={openSimModal}
+        >
+          <Ionicons name="calculator-outline" size={20} color={colors.primaryText} />
+          <Text style={[styles.simButtonText, { color: colors.primaryText }]}>Simular Compra</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.primaryText} style={{ marginLeft: 'auto' }} />
+        </TouchableOpacity>
+
+        {/* ─── Invoice items ────────────────────────────────────── */}
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>ITENS DA FATURA</Text>
+            <Text style={[styles.itemCount, { color: colors.mutedForeground }]}>{invoiceTransactions.length} itens</Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {invoiceTransactions.length > 0 && (
+              <TouchableOpacity
+                style={[styles.exportBtn, { backgroundColor: colors.primarySoft }]}
+                onPress={handleExportCSV}
+              >
+                <Ionicons name="download-outline" size={16} color={colors.primaryText} />
+                <Text style={[styles.exportText, { color: colors.primaryText }]}>Exportar</Text>
+              </TouchableOpacity>
+            )}
+
+            {invoiceTransactions.length > 0 && !isAll && (
+              <TouchableOpacity style={styles.deleteAllBtn} onPress={handleDeleteAllFromInvoice}>
+                <Ionicons name="trash-outline" size={16} color={colors.destructive} />
+                <Text style={[styles.deleteAllText, { color: colors.destructive }]}>Excluir Todos</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      </View>
+    );
+  }, [
+    selectedCard,
+    colors,
+    targetMonth,
+    targetYear,
+    isAll,
+    totalInvoice,
+    limitUsagePercent,
+    globalPendingDebt,
+    availableLimit,
+    statusCfg,
+    invoiceStatus,
+    pendingInvoice,
+    invoiceTimeline,
+    statusConfig,
+    monthOffset,
+    invoiceTransactions.length,
+  ]);
 
   if (creditCards.length === 0) {
     return (
@@ -605,204 +868,19 @@ export function CartaoScreen({ onSelectCard, initialCardId }: CartaoScreenProps)
           contentContainerStyle={styles.content}
           data={invoiceTransactions}
           keyExtractor={(item) => item.id}
-          ListHeaderComponent={
-            <View style={{ gap: 16, paddingBottom: 16 }}>
-              {/* Month navigator */}
-              <View style={styles.monthNav}>
-                <TouchableOpacity onPress={() => setMonthOffset((m) => m - 1)} style={styles.navBtn}>
-                  <Ionicons name='chevron-back' size={24} color={colors.foreground} />
-                </TouchableOpacity>
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={[styles.monthTitle, { color: colors.foreground }]}>{MONTH_NAMES[targetMonth]} {targetYear}</Text>
-                </View>
-                <TouchableOpacity onPress={() => setMonthOffset((m) => m + 1)} style={styles.navBtn}>
-                  <Ionicons name='chevron-forward' size={24} color={colors.foreground} />
-                </TouchableOpacity>
-              </View>
-
-              {/* ─── Card Visual ──────────────────────────────────────── */}
-              <View style={[styles.cardVisual, { backgroundColor: selectedCard.color }]}>
-                <View style={styles.cardHeader}>
-                  <Ionicons name={selectedCard.icon as any} size={28} color="#FFF" />
-                  <Text style={styles.cardBrand}>{selectedCard.name.toUpperCase()}</Text>
-                </View>
-
-                <View style={styles.cardBody}>
-                  <Text style={styles.cardLabel}>
-                    {!isAll && selectedCard.closingDay && selectedCard.dueDay
-                      ? `Fecha dia ${selectedCard.closingDay} · Vence dia ${selectedCard.dueDay}`
-                      : !isAll && selectedCard.dueDay
-                        ? `${MONTH_NAMES[targetMonth]} ${targetYear} · Vence dia ${selectedCard.dueDay}`
-                        : 'Valor total da fatura'}
-                  </Text>
-                  <Text style={styles.cardAmount}>{formatCurrency(totalInvoice)}</Text>
-
-                  <View style={styles.limitContainer}>
-                    <View style={styles.limitBarBackground}>
-                      <View style={[styles.limitBarFill, { width: `${limitUsagePercent}%`, backgroundColor: 'rgba(255,255,255,0.92)' }]} />
-                    </View>
-                    <View style={styles.limitInfo}>
-                      <View>
-                        <Text style={styles.limitValue}>{formatCurrency(globalPendingDebt)}</Text>
-                        <Text style={styles.limitLabel}>Utilizado</Text>
-                      </View>
-                      <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={styles.limitValue}>{formatCurrency(availableLimit)}</Text>
-                        <Text style={styles.limitLabel}>Disponível</Text>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-
-                <View style={styles.cardFooter}>
-                  <View style={styles.chip} />
-                  {/* ─── Status badge */}
-                  <View style={[styles.cardStatus, { backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.28)' }]}>
-                    <Ionicons name={statusCfg.icon} size={13} color="#FFF" />
-                    <Text style={[styles.cardStatusText, { color: '#FFF' }]}>
-                      {invoiceStatus === 'ABERTA' ? 'FATURA EM ABERTO' : `FATURA ${invoiceStatus}`}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* ─── Action Buttons (side-by-side right below card) ───── */}
-              {!isAll && (
-                <View style={styles.actionButtonsRow}>
-                  <TouchableOpacity
-                    style={[
-                      styles.secondaryActionBtn,
-                      {
-                        backgroundColor: globalPendingDebt > 0 ? colors.card : colors.secondary,
-                        borderColor: globalPendingDebt > 0 ? colors.border : 'transparent',
-                      },
-                    ]}
-                    disabled={globalPendingDebt <= 0}
-                    onPress={handleOpenAnticipate}
-                    accessibilityRole="button"
-                  >
-                    <Ionicons name="flash-outline" size={18} color={globalPendingDebt > 0 ? colors.foreground : colors.mutedForeground} />
-                    <Text style={[styles.payButtonText, { color: globalPendingDebt > 0 ? colors.foreground : colors.mutedForeground }]}>
-                      Antecipar
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.payButton,
-                      { backgroundColor: pendingInvoice > 0 ? colors.primary : colors.secondary, flex: 1 },
-                    ]}
-                    disabled={pendingInvoice <= 0}
-                    onPress={handlePayInvoice}
-                    accessibilityRole="button"
-                  >
-                    <Ionicons
-                      name={pendingInvoice > 0 ? 'wallet-outline' : 'checkmark-circle-outline'}
-                      size={18}
-                      color={pendingInvoice > 0 ? colors.primaryForeground : colors.mutedForeground}
-                    />
-                    <Text style={[styles.payButtonText, { color: pendingInvoice > 0 ? colors.primaryForeground : colors.mutedForeground }]}>
-                      {pendingInvoice > 0 ? 'Pagar fatura' : 'Fatura paga'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {/* ─── Invoice Status Detail Card ───────────────────────── */}
-              <InvoiceStatusCard
-                status={invoiceStatus}
-                totalInvoice={totalInvoice}
-                pendingInvoice={pendingInvoice}
-                colors={colors}
-                selectedCard={selectedCard}
-              />
-
-              {/* ─── Invoice Timeline (only for single card) ──────────── */}
-              {!isAll && invoiceTimeline.length > 0 && (
-                <View style={[styles.timelineContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <Text style={[styles.sectionTitle, { color: colors.mutedForeground, marginBottom: 12 }]}>LINHA DO TEMPO</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                    {invoiceTimeline.map((item, idx) => {
-                      const cfg = statusConfig[item.status] || statusConfig['ZERADA'];
-                      const isCurrent = item.offset === monthOffset;
-                      return (
-                        <TouchableOpacity
-                          key={idx}
-                          onPress={() => setMonthOffset(item.offset)}
-                          style={[
-                            styles.timelineItem,
-                            {
-                              backgroundColor: isCurrent ? cfg.softBg : colors.secondary,
-                              borderColor: isCurrent ? cfg.color : colors.border,
-                              borderWidth: isCurrent ? 2 : StyleSheet.hairlineWidth,
-                            },
-                          ]}
-                        >
-                          <Text style={[styles.timelineMonth, { color: isCurrent ? cfg.color : colors.mutedForeground }]}>
-                            {MONTH_ABBR[item.month]}
-                          </Text>
-                          <Ionicons name={cfg.icon} size={18} color={isCurrent ? cfg.color : colors.mutedForeground} />
-                          <Text style={[styles.timelineAmount, { color: item.total > 0 ? colors.destructive : colors.mutedForeground }]}>
-                            {item.total > 0 ? formatCurrency(item.total) : 'Zerada'}
-                          </Text>
-                          {item.pending > 0 && (
-                            <View style={[styles.timelinePendingDot, { backgroundColor: colors.warning }]} />
-                          )}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              )}
-
-              {/* ─── Simulation Button ───────────────────────────────── */}
-              <TouchableOpacity
-                style={[styles.simButton, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
-                onPress={openSimModal}
-              >
-                <Ionicons name="calculator-outline" size={20} color={colors.primaryText} />
-                <Text style={[styles.simButtonText, { color: colors.primaryText }]}>Simular Compra</Text>
-                <Ionicons name="chevron-forward" size={16} color={colors.primaryText} style={{ marginLeft: 'auto' }} />
-              </TouchableOpacity>
-
-              {/* ─── Invoice items ────────────────────────────────────── */}
-              <View style={styles.sectionHeader}>
-                <View>
-                  <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>ITENS DA FATURA</Text>
-                  <Text style={[styles.itemCount, { color: colors.mutedForeground }]}>{invoiceTransactions.length} itens</Text>
-                </View>
-
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  {invoiceTransactions.length > 0 && (
-                    <TouchableOpacity
-                      style={[styles.exportBtn, { backgroundColor: colors.primarySoft }]}
-                      onPress={handleExportCSV}
-                    >
-                      <Ionicons name="download-outline" size={16} color={colors.primaryText} />
-                      <Text style={[styles.exportText, { color: colors.primaryText }]}>Exportar</Text>
-                    </TouchableOpacity>
-                  )}
-
-                  {invoiceTransactions.length > 0 && !isAll && (
-                    <TouchableOpacity style={styles.deleteAllBtn} onPress={handleDeleteAllFromInvoice}>
-                      <Ionicons name="trash-outline" size={16} color={colors.destructive} />
-                      <Text style={[styles.deleteAllText, { color: colors.destructive }]}>Excluir Todos</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-            </View>
-          }
+          ListHeaderComponent={listHeader}
+          ListFooterComponent={<View style={styles.listFooterSpacer} />}
           ListEmptyComponent={
             <View style={[styles.txContainer, { backgroundColor: colors.card, borderColor: colors.border, padding: 20 }]}>
               <Text style={[styles.emptyTxText, { color: colors.mutedForeground, textAlign: 'center' }]}>Nenhum gasto nesta fatura.</Text>
             </View>
           }
           renderItem={renderTransaction}
-          initialNumToRender={15}
-          maxToRenderPerBatch={10}
-          windowSize={5}
-          removeClippedSubviews={true}
+          initialNumToRender={16}
+          maxToRenderPerBatch={12}
+          updateCellsBatchingPeriod={30}
+          windowSize={9}
+          removeClippedSubviews={false}
         />
       )}
 
@@ -1228,7 +1306,8 @@ const styles = StyleSheet.create({
   carouselContainer: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 12 },
   carouselContent: { paddingHorizontal: 16, gap: 12 },
   cardSelectorItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
-  content: { padding: 20, paddingBottom: 40, gap: 20 },
+  content: { padding: 20, paddingBottom: 32 },
+  listFooterSpacer: { height: 84 },
   monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
   navBtn: { padding: 8 },
   monthTitle: { fontSize: 18, fontWeight: '700' },
@@ -1281,12 +1360,24 @@ const styles = StyleSheet.create({
   exportText: { fontSize: 12, fontWeight: '700' },
   txContainer: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   emptyTxText: { padding: 24, textAlign: 'center', fontSize: 14 },
-  txItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  txInfo: { flex: 1, gap: 4 },
-  txDesc: { fontSize: 15, fontWeight: '500' },
+  txItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 14,
+    marginBottom: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  txInfo: { flex: 1, gap: 4, marginRight: 10 },
+  txTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  txMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  txDesc: { fontSize: 14.5, fontWeight: '600', flexShrink: 1 },
   txDate: { fontSize: 12 },
-  txAmount: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  txIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  txPaidPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+  txPaidPillText: { fontSize: 10, fontWeight: '700' },
+  txAmount: { fontSize: 14.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  txIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   installmentBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
   installmentBadgeText: { fontSize: 10, fontWeight: '700' },
   // Modals

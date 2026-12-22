@@ -68,7 +68,7 @@ export function TripDetailScreen({ trip, onBack, onEdit, onDelete, onAddTransact
         </View>
       </View>
 
-      <View style={[styles.summaryCard, { borderColor: trip.color, backgroundColor: colors.card, borderWidth: 1 }]}>
+      <View style={[styles.summaryCard, { borderColor: colors.heroBorder, backgroundColor: colors.hero, borderWidth: 1 }]}>
         <View style={styles.summaryHeader}>
           <Text style={[styles.tripName, { color: colors.foreground }]}>{trip.name}</Text>
           {!!trip.destination && (
@@ -137,7 +137,9 @@ export function TripDetailScreen({ trip, onBack, onEdit, onDelete, onAddTransact
         data={tripTransactions}
         keyExtractor={item => item.id}
         renderItem={renderTransaction}
-        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        removeClippedSubviews={false}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 88 }]}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
