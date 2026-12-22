@@ -62,6 +62,7 @@ test('shows minimum reserve reference, reserve status badge, and daily plan chip
       onOpenDay={jest.fn()}
     />
   );
+  expect(screen.getByText(/Mínimo:/)).toBeTruthy();
   expect(screen.getByText(/Reserva mínima/)).toBeTruthy();
   expect(screen.getByText(/Meta:.*\/dia/)).toBeTruthy();
   expect(screen.getByText('Acima da reserva')).toBeTruthy();
