@@ -4,7 +4,7 @@ import { Transaction, TransactionType } from '@/constants/types'
 import { filterTransactions, SearchFilters } from '@/lib/searchUtils'
 
 const DEBOUNCE_MS = 300
-const PAGE_SIZE = 20
+const PAGE_SIZE = 40
 
 export interface UseTransactionSearchResult {
   searchTerm: string

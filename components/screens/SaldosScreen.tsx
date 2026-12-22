@@ -24,6 +24,7 @@ import {
   getTransactionVisuals,
 } from '@/lib/utils';
 import { useStoreContext } from '@/context/StoreContext';
+import { ThemeColors } from '@/constants/theme';
 import { Transaction, Account, TransactionType } from '@/constants/types';
 import { TransactionDetailModal } from '../TransactionDetailModal';
 import { AddTransactionModal } from '../AddTransactionModal';
@@ -40,6 +41,103 @@ const MONTHS = [
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
 ];
 const EMPTY_TRANSACTIONS: Transaction[] = [];
+
+interface SaldosTransactionRowProps {
+  tx: Transaction;
+  sourceName: string;
+  destName: string;
+  colors: ThemeColors;
+  onSelect: (tx: Transaction) => void;
+  onDeletePrompt: (txId: string) => void;
+  onRegisterRef: (txId: string, ref: Swipeable | null) => void;
+  onSwipeOpen: (txId: string) => void;
+}
+
+const SaldosTransactionRow = React.memo(function SaldosTransactionRow({
+  tx,
+  sourceName,
+  destName,
+  colors,
+  onSelect,
+  onDeletePrompt,
+  onRegisterRef,
+  onSwipeOpen,
+}: SaldosTransactionRowProps) {
+  const visuals = getTransactionVisuals(tx.type, colors);
+  const isCredit = tx.paymentMethod === 'credito';
+
+  const handleRef = useCallback(
+    (ref: Swipeable | null) => onRegisterRef(tx.id, ref),
+    [onRegisterRef, tx.id],
+  );
+
+  const handleRightActions = useCallback(
+    () => (
+      <TouchableOpacity
+        style={[styles.hiddenAction, styles.hiddenActionRight, { backgroundColor: colors.destructive }]}
+        onPress={() => onDeletePrompt(tx.id)}
+      >
+        <Ionicons name='trash-outline' size={22} color='#FFF' />
+        <Text style={styles.hiddenActionText}>Excluir</Text>
+      </TouchableOpacity>
+    ),
+    [colors.destructive, onDeletePrompt, tx.id],
+  );
+
+  const handleWillOpen = useCallback(() => onSwipeOpen(tx.id), [onSwipeOpen, tx.id]);
+  const handlePress = useCallback(() => onSelect(tx), [onSelect, tx]);
+
+  return (
+    <View style={styles.txRowWrapper}>
+      <Swipeable
+        ref={handleRef}
+        renderRightActions={handleRightActions}
+        onSwipeableWillOpen={handleWillOpen}
+      >
+        <TouchableOpacity
+          style={[styles.txItem, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={handlePress}
+          activeOpacity={0.78}
+        >
+          <View style={[styles.txIcon, { backgroundColor: visuals.bgColor }]}>
+            <Ionicons name={visuals.icon as any} size={19} color={visuals.color} />
+          </View>
+          <View style={styles.txInfo}>
+            <View style={styles.txTitleRow}>
+              <Text style={[styles.txDesc, { color: colors.foreground }]} numberOfLines={1}>
+                {tx.description}
+              </Text>
+              {isCredit && (
+                <View
+                  style={[
+                    styles.txStatusPill,
+                    { backgroundColor: tx.paid ? colors.successLight : colors.warningLight },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.txStatusPillText,
+                      { color: tx.paid ? colors.success : colors.warning },
+                    ]}
+                  >
+                    {tx.paid ? 'Pago' : 'Em aberto'}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <Text style={[styles.txMetaText, { color: colors.mutedForeground }]} numberOfLines={1}>
+              {formatDateShort(tx.date)} • {sourceName}
+              {destName ? ` ➔ ${destName}` : ''}
+            </Text>
+          </View>
+          <Text style={[styles.txAmount, { color: visuals.color }]}>
+            {visuals.prefix}{formatCurrency(tx.amount)}
+          </Text>
+        </TouchableOpacity>
+      </Swipeable>
+    </View>
+  );
+});
 
 type SaldosGoalsBridge = Pick<
   ReturnType<typeof useSavingsGoals>,
@@ -98,13 +196,22 @@ function SaldosScreenContent({
 
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [displayLimit, setDisplayLimit] = useState(20);
   const [recurrenceDeleteData, setRecurrenceDeleteData] = useState<string | null>(null);
   const [simpleDeleteData, setSimpleDeleteData] = useState<Transaction | null>(null);
   const accountsMap = useMemo(() => {
     const map = new Map<string, Account>();
     accounts.forEach((a) => map.set(a.id, a));
     return map;
+  }, [accounts]);
+
+  const { bankAccounts, creditCardAccounts } = useMemo(() => {
+    const banks: Account[] = [];
+    const cards: Account[] = [];
+    for (const acc of accounts) {
+      if (acc.type === 'cartao_credito') cards.push(acc);
+      else banks.push(acc);
+    }
+    return { bankAccounts: banks, creditCardAccounts: cards };
   }, [accounts]);
 
   const goalsMap = useMemo(() => {
@@ -184,14 +291,26 @@ function SaldosScreenContent({
     (filterAccountId !== 'todas' ? 1 : 0) +
     (filterPaymentMethod !== 'debito' ? 1 : 0);
 
-  const rowRefs = React.useRef(new Map()).current;
+  const rowRefs = React.useRef(new Map<string, Swipeable>()).current;
   const currentlyOpenRowRef = useRef<string | null>(null);
 
-  const closeCurrentlyOpenRow = () => {
+  const closeCurrentlyOpenRow = useCallback(() => {
     if (currentlyOpenRowRef.current && rowRefs.get(currentlyOpenRowRef.current)) {
-      rowRefs.get(currentlyOpenRowRef.current).close();
+      rowRefs.get(currentlyOpenRowRef.current)?.close();
     }
-  };
+  }, [rowRefs]);
+
+  const handleRegisterRowRef = useCallback((txId: string, ref: Swipeable | null) => {
+    if (ref) rowRefs.set(txId, ref);
+    else rowRefs.delete(txId);
+  }, [rowRefs]);
+
+  const handleSwipeOpen = useCallback((txId: string) => {
+    if (currentlyOpenRowRef.current && currentlyOpenRowRef.current !== txId) {
+      closeCurrentlyOpenRow();
+    }
+    currentlyOpenRowRef.current = txId;
+  }, [closeCurrentlyOpenRow]);
 
   const changeMonth = useCallback((offset: number) => {
     setCurrentDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + offset, 1));
@@ -254,20 +373,9 @@ function SaldosScreenContent({
       .sort((a, b) => a.date < b.date ? 1 : -1); // Compara strings ISO diretamente
   }, [selectedMonthTransactions, selectedMonthPrefix, filterType, filterAccountId, filterPaymentMethod]);
 
-  const paginatedTransactions = useMemo(() => {
-    return displayedTransactions.slice(0, displayLimit);
-  }, [displayedTransactions, displayLimit]);
-
-  const handleLoadMore = () => {
-    if (displayLimit < displayedTransactions.length) {
-      setDisplayLimit((prev) => prev + 20);
-    }
-  };
-
   React.useEffect(() => {
-    setDisplayLimit(20);
     closeCurrentlyOpenRow();
-  }, [currentDate, filterType, filterAccountId, filterPaymentMethod]);
+  }, [currentDate, filterType, filterAccountId, filterPaymentMethod, closeCurrentlyOpenRow]);
 
   const clearFilters = () => {
     setFilterType('todas');
@@ -419,17 +527,11 @@ function SaldosScreenContent({
       closeCurrentlyOpenRow();
       setSimpleDeleteData(tx);
     }
-  }, [transactions]);
+  }, [transactions, closeCurrentlyOpenRow]);
 
-  const renderRightActions = useCallback((txId: string) => (
-    <TouchableOpacity
-      style={[styles.hiddenAction, styles.hiddenActionRight, { backgroundColor: colors.destructive }]}
-      onPress={() => handleDeletePrompt(txId)}
-    >
-      <Ionicons name='trash-outline' size={24} color='#FFF' />
-      <Text style={styles.hiddenActionText}>Excluir</Text>
-    </TouchableOpacity>
-  ), [colors.destructive, handleDeletePrompt]);
+  const handleSelectTx = useCallback((tx: Transaction) => {
+    setSelectedTx(tx);
+  }, []);
 
   const listHeader = useMemo(() => (
     <View style={{ gap: 16, paddingBottom: 8 }}>
@@ -497,88 +599,117 @@ function SaldosScreenContent({
         </View>
       )}
 
-      {/* 2. SEÇÃO DE CONTAS E CARTÕES */}
-      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Contas e Cartões</Text>
+      {/* 2. SEÇÃO DE CONTAS E CARTÕES (separados visualmente no estilo Editorial v2) */}
+      <View style={styles.accountsHeaderRow}>
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Contas e Cartões</Text>
+        <Text style={[styles.accountsCountLabel, { color: colors.mutedForeground }]}>
+          {bankAccounts.length > 0 && creditCardAccounts.length > 0
+            ? `${bankAccounts.length} conta${bankAccounts.length > 1 ? 's' : ''} · ${creditCardAccounts.length} cartão${creditCardAccounts.length > 1 ? 'ões' : ''}`
+            : `${accounts.length} ${accounts.length === 1 ? 'conta' : 'contas'}`}
+        </Text>
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View style={styles.accountsRow}>
-          {accounts.map((acc: Account) => {
+          {[...bankAccounts, ...creditCardAccounts].map((acc: Account, index: number) => {
             const isCreditCard = acc.type === 'cartao_credito';
+            const showGroupDivider =
+              isCreditCard && bankAccounts.length > 0 && index === bankAccounts.length;
 
             // Usa o Map memoizado em vez de recalcular a fatura dentro do render
             const currentInvoice = isCreditCard
               ? (cardInvoicesMap.get(acc.id) ?? 0)
               : 0;
 
-            // Define o valor principal: 
-            // Se for cartão -> valor da fatura
-            // Se for conta -> saldo em conta
             const mainDisplayValue = isCreditCard ? currentInvoice : acc.balance;
 
             return (
-              <TouchableOpacity
-                key={acc.id}
-                disabled={!isCreditCard || !onOpenCreditCard}
-                onPress={() => onOpenCreditCard?.(acc)}
-                accessibilityRole={isCreditCard && onOpenCreditCard ? 'button' : undefined}
-                accessibilityLabel={isCreditCard && onOpenCreditCard ? `Abrir cartão ${acc.name}` : undefined}
-                accessibilityHint={isCreditCard && onOpenCreditCard ? 'Abre a fatura e os lançamentos deste cartão' : undefined}
-                activeOpacity={0.75}
-                style={[
-                  styles.accountCard,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <View style={styles.accountCardTop}>
-                  <View
-                    style={[
-                      styles.accountIcon,
-                      { backgroundColor: acc.color + '15' },
-                    ]}
-                  >
-                    <Ionicons
-                      name={acc.icon as any}
-                      size={18}
-                      color={acc.color}
-                    />
+              <React.Fragment key={acc.id}>
+                {showGroupDivider && (
+                  <View style={[styles.accountsGroupDivider, { backgroundColor: colors.border }]} />
+                )}
+                <TouchableOpacity
+                  disabled={!isCreditCard || !onOpenCreditCard}
+                  onPress={() => onOpenCreditCard?.(acc)}
+                  accessibilityRole={isCreditCard && onOpenCreditCard ? 'button' : undefined}
+                  accessibilityLabel={isCreditCard && onOpenCreditCard ? `Abrir cartão ${acc.name}` : undefined}
+                  accessibilityHint={isCreditCard && onOpenCreditCard ? 'Abre a fatura e os lançamentos deste cartão' : undefined}
+                  activeOpacity={0.75}
+                  style={[
+                    styles.accountCard,
+                    {
+                      backgroundColor: isCreditCard ? colors.hero : colors.card,
+                      borderColor: isCreditCard ? colors.heroBorder : colors.border,
+                    },
+                  ]}
+                >
+                  <View style={styles.accountCardTop}>
+                    <View
+                      style={[
+                        styles.accountIcon,
+                        { backgroundColor: acc.color + '15' },
+                      ]}
+                    >
+                      <Ionicons
+                        name={acc.icon as any}
+                        size={18}
+                        color={acc.color}
+                      />
+                    </View>
+                    <View
+                      style={[
+                        styles.accountKindBadge,
+                        { backgroundColor: isCreditCard ? colors.primarySoft : colors.secondary },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.accountKindText,
+                          { color: isCreditCard ? colors.primaryText : colors.mutedForeground },
+                        ]}
+                      >
+                        {isCreditCard ? 'Cartão' : 'Conta'}
+                      </Text>
+                    </View>
                   </View>
-                  <View style={[styles.accountColorDot, { backgroundColor: acc.color }]} />
-                </View>
-                <View style={styles.accountTextContainer}>
-                  <Text
-                    style={[
-                      styles.accountName,
-                      { color: colors.mutedForeground },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {acc.name}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.accountBalance,
-                      {
-                        color: isCreditCard && currentInvoice > 0
-                          ? colors.destructive
-                          : colors.foreground,
-                      },
-                    ]}
-                  >
-                    {formatCurrency(mainDisplayValue)}
-                  </Text>
-
-                  {isCreditCard && (
+                  <View style={styles.accountTextContainer}>
                     <Text
                       style={[
-                        styles.secondaryText,
-                        { color: colors.mutedForeground, fontSize: 10 },
+                        styles.accountName,
+                        { color: colors.mutedForeground },
                       ]}
                       numberOfLines={1}
                     >
-                      {acc.dueDay ? `Fatura atual · vence dia ${acc.dueDay}` : 'Fatura atual'}
+                      {acc.name}
                     </Text>
-                  )}
-                </View>
-              </TouchableOpacity>
+                    <Text
+                      style={[
+                        styles.accountBalance,
+                        {
+                          color: isCreditCard && currentInvoice > 0
+                            ? colors.destructive
+                            : colors.foreground,
+                        },
+                      ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
+                      {formatCurrency(mainDisplayValue)}
+                    </Text>
+
+                    {isCreditCard && (
+                      <Text
+                        style={[
+                          styles.secondaryText,
+                          { color: colors.mutedForeground, fontSize: 10 },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {acc.dueDay ? `Fatura atual · vence dia ${acc.dueDay}` : 'Fatura atual'}
+                      </Text>
+                    )}
+                  </View>
+                </TouchableOpacity>
+              </React.Fragment>
             );
           })}
         </View>
@@ -703,6 +834,8 @@ function SaldosScreenContent({
     currentMonthStats,
     overduePendingTransactions,
     accounts,
+    bankAccounts,
+    creditCardAccounts,
     cardInvoicesMap,
     onOpenCreditCard,
     activeFiltersCount,
@@ -715,12 +848,12 @@ function SaldosScreenContent({
     changeMonth,
   ]);
 
-  // Determine which data source to use based on search state
-  const listData = isSearchActive ? displayedResults : paginatedTransactions;
+  // Durante navegação normal do mês, passamos todos os lançamentos filtrados do mês
+  // diretamente para a virtualização nativa do FlatList, evitando recarregamentos no
+  // meio do scroll que travavam a inércia e remontavam Swipeables.
+  const listData = isSearchActive ? displayedResults : displayedTransactions;
 
-  const renderItem = useCallback(({ item: tx, index }: { item: Transaction; index: number }) => {
-    const isFirst = index === 0;
-    const isLast = index === listData.length - 1;
+  const renderItem = useCallback(({ item: tx }: { item: Transaction }) => {
     let sourceName = '';
     const account = accountsMap.get(tx.accountId);
     if (account) {
@@ -730,8 +863,6 @@ function SaldosScreenContent({
       const goal = goalsMap.get(goalId);
       sourceName = goal ? `Meta: ${goal.name}` : 'Meta';
     }
-    
-    const visuals = getTransactionVisuals(tx.type, colors);
 
     let destName = '';
     if (tx.type === 'transferencia' && tx.targetAccountId) {
@@ -746,36 +877,34 @@ function SaldosScreenContent({
     }
 
     return (
-      <Swipeable
-        ref={(ref) => { if (ref) rowRefs.set(tx.id, ref); else rowRefs.delete(tx.id); }}
-        renderRightActions={() => renderRightActions(tx.id)}
-        onSwipeableWillOpen={() => {
-          if (currentlyOpenRowRef.current && currentlyOpenRowRef.current !== tx.id) closeCurrentlyOpenRow();
-          currentlyOpenRowRef.current = tx.id;
-        }}
-      >
+      <SaldosTransactionRow
+        tx={tx}
+        sourceName={sourceName}
+        destName={destName}
+        colors={colors}
+        onSelect={handleSelectTx}
+        onDeletePrompt={handleDeletePrompt}
+        onRegisterRef={handleRegisterRowRef}
+        onSwipeOpen={handleSwipeOpen}
+      />
+    );
+  }, [accountsMap, goalsMap, colors, handleSelectTx, handleDeletePrompt, handleRegisterRowRef, handleSwipeOpen]);
+
+  const listFooter = useMemo(() => (
+    <View style={styles.listFooter}>
+      {isSearchActive && searchHasMore && (
         <TouchableOpacity
-          style={[styles.txItem, { backgroundColor: colors.card, borderColor: colors.border }, isFirst && styles.txItemFirst, isLast && styles.txItemLast]}
-          onPress={() => setSelectedTx(tx)}
-          activeOpacity={1}
+          onPress={searchLoadMore}
+          accessibilityRole="button"
+          style={[styles.loadMoreBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
-          <View style={[styles.txIcon, { backgroundColor: visuals.bgColor }]}>
-            <Ionicons name={visuals.icon as any} size={20} color={visuals.color} />
-          </View>
-          <View style={styles.txInfo}>
-            <Text style={[styles.txDesc, { color: colors.foreground }]} numberOfLines={1}>{tx.description}</Text>
-            <Text style={[styles.txMetaText, { color: colors.mutedForeground }]}>
-              {formatDateShort(tx.date)} • {sourceName}
-              {destName ? ` ➔ ${destName}` : ''}
-            </Text>
-          </View>
-          <Text style={[styles.txAmount, { color: visuals.color }]}>
-            {visuals.prefix}{formatCurrency(tx.amount)}
+          <Text style={[styles.loadMoreBtnText, { color: colors.primaryText }]}>
+            Carregar mais resultados
           </Text>
         </TouchableOpacity>
-      </Swipeable>
-    );
-  }, [listData.length, accountsMap, goalsMap, colors, renderRightActions]);
+      )}
+    </View>
+  ), [isSearchActive, searchHasMore, searchLoadMore, colors.card, colors.border, colors.primaryText]);
 
   if (loading) return <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}><ActivityIndicator size='large' color={colors.primaryText} /></View>;
 
@@ -796,15 +925,19 @@ function SaldosScreenContent({
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           ListHeaderComponent={listHeader}
-          onEndReached={isSearchActive ? searchLoadMore : handleLoadMore}
-          onEndReachedThreshold={0.5}
+          ListFooterComponent={listFooter}
+          onEndReached={isSearchActive ? searchLoadMore : undefined}
+          onEndReachedThreshold={0.4}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
           style={{ flex: 1 }}
           contentContainerStyle={styles.content}
-          initialNumToRender={15}
-          maxToRenderPerBatch={8}
-          windowSize={7}
+          initialNumToRender={16}
+          maxToRenderPerBatch={12}
+          updateCellsBatchingPeriod={30}
+          windowSize={9}
+          removeClippedSubviews={false}
           ListEmptyComponent={
             <View style={[styles.emptyState, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Ionicons name={isSearchActive ? 'search-outline' : 'calendar-outline'} size={40} color={colors.mutedForeground} />
@@ -1059,6 +1192,14 @@ function SaldosScreenContent({
 const styles = StyleSheet.create({
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   content: { padding: 20, paddingBottom: 32 },
+  listFooter: { paddingTop: 12, paddingBottom: 72, alignItems: 'center' },
+  loadMoreBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  loadMoreBtnText: { fontSize: 13, fontWeight: '700' },
   balanceCard: { borderRadius: 22, padding: 22, gap: 8, overflow: 'hidden', borderWidth: 1 },
   balanceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   heroMonthBadge: { fontSize: 11, fontWeight: '600' },
@@ -1102,21 +1243,27 @@ const styles = StyleSheet.create({
   filterBadge: { position: 'absolute', top: -6, right: -6, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFF' },
   filterBadgeText: { color: '#FFF', fontSize: 10, fontWeight: 'bold' },
   sectionTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.4 },
-  accountsRow: { flexDirection: 'row', gap: 12 },
-  accountCard: { width: 164, borderRadius: 22, padding: 18, borderWidth: 1, minHeight: 130 },
+  accountsHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  accountsCountLabel: { fontSize: 12, fontWeight: '500' },
+  accountsRow: { flexDirection: 'row', gap: 12, alignItems: 'stretch' },
+  accountsGroupDivider: { width: 1, alignSelf: 'stretch', marginVertical: 14, marginHorizontal: 2 },
+  accountCard: { width: 166, borderRadius: 20, padding: 16, borderWidth: 1, minHeight: 128 },
   accountCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  accountColorDot: { width: 8, height: 8, borderRadius: 4 },
+  accountKindBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  accountKindText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.3 },
   accountIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   accountTextContainer: { gap: 3 },
   accountName: { fontSize: 12, fontWeight: '600' },
   accountBalance: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   secondaryText: { fontSize: 10, marginTop: 2 },
-  txItem: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  txItemFirst: { borderTopLeftRadius: 20, borderTopRightRadius: 20 },
-  txItemLast: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20, borderBottomWidth: 0 },
-  txIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  txInfo: { flex: 1 },
-  txDesc: { fontSize: 14, fontWeight: '600' },
+  txRowWrapper: { marginBottom: 8 },
+  txItem: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12, borderRadius: 16, borderWidth: 1 },
+  txIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  txInfo: { flex: 1, gap: 2 },
+  txTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  txDesc: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  txStatusPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+  txStatusPillText: { fontSize: 10, fontWeight: '700' },
   txMetaText: { fontSize: 12 },
   txAmount: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   emptyState: { alignItems: 'center', padding: 40, gap: 8, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, marginTop: 20 },
@@ -1183,8 +1330,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700'
   },
-  hiddenAction: { justifyContent: 'center', alignItems: 'center', width: 80 },
-  hiddenActionRight: { borderTopRightRadius: 20, borderBottomRightRadius: 20 },
+  hiddenAction: { justifyContent: 'center', alignItems: 'center', width: 80, marginLeft: 8, borderRadius: 16 },
+  hiddenActionRight: {},
   hiddenActionText: { color: '#FFF', fontSize: 10, fontWeight: '700', marginTop: 4 },
   pendingBanner: {
     flexDirection: 'row',

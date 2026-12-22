@@ -59,11 +59,15 @@ const mockStore = {
 
 jest.mock('@/context/StoreContext', () => ({ useStoreContext: () => mockStore }));
 
-test('shows full closing/due billing cycle and uses icon-based status pills without raw emojis', () => {
-  render(<CartaoScreen initialCardId="card-1" />);
+test('shows full closing/due billing cycle, uses icon-based status pills, and disables removeClippedSubviews', () => {
+  const view = render(<CartaoScreen initialCardId="card-1" />);
 
   expect(screen.getByText(/Fecha dia 8 · Vence dia 15/)).toBeTruthy();
   expect(screen.queryByText(/[✅⬜🔓🔮📋🎉]/)).toBeNull();
   expect(screen.getByText('Antecipar')).toBeTruthy();
   expect(screen.getByText(/Pagar fatura/i)).toBeTruthy();
+  expect(screen.getByText('Em aberto')).toBeTruthy();
+
+  const flatList = view.UNSAFE_getByType(require('react-native').FlatList);
+  expect(flatList.props.removeClippedSubviews).toBe(false);
 });
