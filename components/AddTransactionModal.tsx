@@ -164,6 +164,15 @@ function AddTransactionModalContent({
     return acc?.type === 'cartao_credito';
   }, [accountId, accounts]);
 
+  const wasOriginallyCreditCard = useMemo(() => {
+    if (!transactionToEdit) return false;
+    const origAcc = accounts.find((a) => a.id === transactionToEdit.accountId);
+    return (
+      transactionToEdit.paymentMethod === 'credito' ||
+      origAcc?.type === 'cartao_credito'
+    );
+  }, [transactionToEdit, accounts]);
+
   React.useEffect(() => {
     if (isCreditCardSelected && type === 'transferencia') {
       setType('despesa');
@@ -479,6 +488,10 @@ function AddTransactionModalContent({
       }
     }
 
+    const finalPaid = isCreditCardSelected
+      ? (wasOriginallyCreditCard ? paid : false)
+      : paid;
+
     const txData = {
       description: description.trim(),
       amount: numericAmount,
@@ -488,7 +501,7 @@ function AddTransactionModalContent({
         : parseToISO(recurrenceStart),
       accountId,
       recurrence: finalRecurrence,
-      paid,
+      paid: finalPaid,
       reminderEnabled,
       recurrenceStartDate: (!isInstallment && finalRecurrence !== 'unica')
         ? parseToISO(recurrenceStart)
@@ -539,6 +552,18 @@ function AddTransactionModalContent({
     today.setHours(0, 0, 0, 0);
     return selectedDate > today;
   }, [date, recurrenceStart, recurrence]);
+
+  const handleSelectAccount = (nextAccountId: string) => {
+    setAccountId(nextAccountId);
+    const nextAcc = accounts.find((a) => a.id === nextAccountId);
+    if (nextAcc?.type === 'cartao_credito') {
+      // Compras no crédito nunca nascem pagas; apenas edições de lançamentos
+      // que já eram de cartão preservam o status de pagamento (issue #3).
+      setPaid(wasOriginallyCreditCard ? Boolean(transactionToEdit?.paid) : false);
+    } else if (!isEditing) {
+      setPaid(!isFutureDate);
+    }
+  };
 
   React.useEffect(() => {
     if (isFutureDate && paid) {
@@ -607,7 +632,7 @@ function AddTransactionModalContent({
                               accountId === acc.id ? acc.color : 'transparent',
                           },
                         ]}
-                        onPress={() => setAccountId(acc.id)}
+                        onPress={() => handleSelectAccount(acc.id)}
                       >
                         <Text
                           style={[
@@ -638,7 +663,7 @@ function AddTransactionModalContent({
                               accountId === acc.id ? acc.color : 'transparent',
                           },
                         ]}
-                        onPress={() => setAccountId(acc.id)}
+                        onPress={() => handleSelectAccount(acc.id)}
                       >
                         <Text
                           style={[
