@@ -155,7 +155,9 @@ export function buildCreditCardInstallments({
         description: cleanDescription,
         amount: totalAmount,
         date: purchaseDate.toISOString(),
-        paid: existingPaidByIndex?.get(0) ?? baseTx.paid ?? false,
+        // Compras novas no crédito nascem em aberto; apenas re-parcelamentos de
+        // compras já existentes preservam o status via existingPaidByIndex (issue #3).
+        paid: existingPaidByIndex?.get(0) ?? false,
         paymentMethod: 'credito',
         recurrence: 'unica',
       },

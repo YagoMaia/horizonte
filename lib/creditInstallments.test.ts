@@ -47,6 +47,34 @@ describe('creditInstallments', () => {
     });
   });
 
+  test('ignores baseTx.paid=true for a new 1x credit purchase unless existingPaidByIndex is provided', () => {
+    const newSingle = buildCreditCardInstallments({
+      baseTx: { ...baseTx, paid: true },
+      totalAmount: 89.9,
+      installmentsCount: 1,
+      purchaseDate: new Date(2026, 4, 10, 12, 0, 0),
+      closingDay: 25,
+      dueDay: 5,
+      baseId: '1001',
+    });
+
+    expect(newSingle).toHaveLength(1);
+    expect(newSingle[0].paid).toBe(false);
+
+    const preservedPaid = buildCreditCardInstallments({
+      baseTx: { ...baseTx, paid: false },
+      totalAmount: 89.9,
+      installmentsCount: 1,
+      purchaseDate: new Date(2026, 4, 10, 12, 0, 0),
+      closingDay: 25,
+      dueDay: 5,
+      baseId: '1002',
+      existingPaidByIndex: new Map([[0, true]]),
+    });
+
+    expect(preservedPaid[0].paid).toBe(true);
+  });
+
   test('splits a credit purchase into N installments with sequential dates and metadata', () => {
     const result = buildCreditCardInstallments({
       baseTx,

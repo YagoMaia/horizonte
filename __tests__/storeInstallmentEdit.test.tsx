@@ -261,4 +261,115 @@ describe('updateTransaction with credit card installments', () => {
     expect(storedAccounts[0].balance).toBe(0)
     expect(storedTxs).toHaveLength(0)
   })
+
+  it('always creates new 1x and recurring credit card purchases as unpaid even if caller passes paid=true', async () => {
+    await AsyncStorage.setItem('@horizonte:transactions', JSON.stringify([]))
+    await AsyncStorage.setItem('@horizonte:accounts', JSON.stringify([CARD]))
+
+    const { captured, Probe } = useStoreProbe()
+    render(<StoreProvider><Probe /></StoreProvider>)
+    await waitFor(() => expect(captured.store).not.toBeNull())
+
+    const todayIso = new Date().toISOString()
+
+    await captured.store!.addTransaction({
+      description: 'Almoço no crédito',
+      amount: 45,
+      type: 'despesa',
+      date: todayIso,
+      accountId: CARD.id,
+      recurrence: 'unica',
+      totalInstallments: 1,
+      paid: true,
+      paymentMethod: 'credito',
+    })
+
+    await captured.store!.addTransaction({
+      description: 'Streaming Mensal',
+      amount: 39.9,
+      type: 'despesa',
+      date: todayIso,
+      accountId: CARD.id,
+      recurrence: 'mensal',
+      calculatedRecurrenceCount: 2,
+      paid: true,
+      paymentMethod: 'credito',
+    })
+
+    const stored = JSON.parse((await AsyncStorage.getItem('@horizonte:transactions'))!) as Transaction[]
+    expect(stored).toHaveLength(3)
+    expect(stored.every((tx) => tx.paymentMethod === 'credito')).toBe(true)
+    expect(stored.every((tx) => tx.paid === false)).toBe(true)
+  })
+
+  it('resets paid to false when moving a paid bank transaction to a credit card, while preserving paid on existing credit transactions', async () => {
+    const bankAccount = {
+      id: 'bank-1',
+      name: 'Corrente',
+      type: 'corrente' as const,
+      balance: 900,
+      color: '#1976D2',
+      icon: 'wallet',
+    }
+    const debitTx: Transaction = {
+      id: 'debit-1',
+      description: 'Compra lançada errado no débito',
+      amount: 100,
+      type: 'despesa',
+      date: new Date().toISOString(),
+      accountId: bankAccount.id,
+      recurrence: 'unica',
+      paid: true,
+      paymentMethod: 'debito',
+    }
+    const paidCardTx: Transaction = {
+      id: 'card-paid-1',
+      description: 'Fatura antiga paga',
+      amount: 80,
+      type: 'despesa',
+      date: new Date(2026, 0, 10, 12, 0, 0).toISOString(),
+      accountId: CARD.id,
+      recurrence: 'unica',
+      paid: true,
+      paymentMethod: 'credito',
+      totalInstallments: 1,
+      installmentNumber: 1,
+    }
+
+    await AsyncStorage.setItem('@horizonte:transactions', JSON.stringify([debitTx, paidCardTx]))
+    await AsyncStorage.setItem('@horizonte:accounts', JSON.stringify([bankAccount, CARD]))
+
+    const { captured, Probe } = useStoreProbe()
+    render(<StoreProvider><Probe /></StoreProvider>)
+    await waitFor(() => expect(captured.store).not.toBeNull())
+
+    await captured.store!.updateTransaction(
+      {
+        ...debitTx,
+        accountId: CARD.id,
+        paymentMethod: 'credito',
+        paid: true,
+      },
+      'single',
+    )
+
+    await captured.store!.updateTransaction(
+      {
+        ...paidCardTx,
+        description: 'Fatura antiga paga (editada)',
+      },
+      'single',
+    )
+
+    const storedTxs = JSON.parse((await AsyncStorage.getItem('@horizonte:transactions'))!) as Transaction[]
+    const storedAccounts = JSON.parse((await AsyncStorage.getItem('@horizonte:accounts'))!)
+    const movedTx = storedTxs.find((t) => t.id === 'debit-1')!
+    const keptPaidCardTx = storedTxs.find((t) => t.id === 'card-paid-1')!
+    const updatedBank = storedAccounts.find((a: any) => a.id === bankAccount.id)
+
+    expect(movedTx.paid).toBe(false)
+    expect(movedTx.paymentMethod).toBe('credito')
+    expect(updatedBank.balance).toBe(1000)
+    expect(keptPaidCardTx.paid).toBe(true)
+  })
 })

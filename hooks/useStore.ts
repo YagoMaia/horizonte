@@ -134,7 +134,8 @@ export function useStore() {
       const isOverdue = txDate <= today;
       
       const targetAccount = accountsMap[tx.accountId];
-      const isCreditCard = targetAccount?.type === 'cartao_credito';
+      const isCreditCard =
+        targetAccount?.type === 'cartao_credito' || tx.paymentMethod === 'credito';
 
       if (!tx.paid && !isCreditCard && isOverdue) {
         if (tx.reminderEnabled) {
@@ -401,6 +402,7 @@ export function useStore() {
       const finalizedTxMethod = isCreditCard
         ? 'credito'
         : tx.paymentMethod || 'debito';
+      const isCreditTx = isCreditCard || finalizedTxMethod === 'credito';
 
       const closingDay = targetAccount?.closingDay || 25;
       const dueDay = targetAccount?.dueDay || 5;
@@ -413,7 +415,7 @@ export function useStore() {
             : 1;
         const baseId = Date.now().toString();
         const generated = buildCreditCardInstallments({
-          baseTx: tx,
+          baseTx: { ...tx, paid: false },
           totalAmount: tx.amount,
           installmentsCount,
           purchaseDate: baseDate,
@@ -483,7 +485,7 @@ export function useStore() {
           }
 
           const isFuture = currentDate > today;
-          const isPaid = (i === 0 ? tx.paid : false) && !isFuture;
+          const isPaid = !isCreditTx && (i === 0 ? tx.paid : false) && !isFuture;
 
           newTransactions.push({
             ...tx,
@@ -518,7 +520,7 @@ export function useStore() {
         today.setHours(23, 59, 59, 999);
         const txDate = new Date(tx.date);
         const isFuture = txDate > today;
-        const finalizedPaid = tx.paid && !isFuture;
+        const finalizedPaid = !isCreditTx && tx.paid && !isFuture;
 
         const newTx: Transaction = {
           ...tx,
@@ -765,6 +767,15 @@ export function useStore() {
           const oldSuffixMatch = mutantOld.description.match(/\s\(\d+\/\d+\)$/);
           const oldSuffix = oldSuffixMatch ? oldSuffixMatch[0] : '';
 
+          const mutantWasCreditCard =
+            mutantOld.paymentMethod === 'credito' ||
+            currentAccounts.find((a) => a.id === mutantOld.accountId)?.type === 'cartao_credito';
+          const nextPaid = isCreditCard
+            ? (mutantWasCreditCard
+                ? (mutantOld.id === oldTx.id ? updatedTx.paid : mutantOld.paid)
+                : false)
+            : (mutantOld.id === oldTx.id ? updatedTx.paid : mutantOld.paid);
+
           const mutantNew: Transaction = {
             ...mutantOld,
             amount: updatedTx.amount,
@@ -776,7 +787,7 @@ export function useStore() {
             notes: updatedTx.notes,
             tripId: updatedTx.tripId,
             reminderEnabled: updatedTx.reminderEnabled,
-            paid: mutantOld.id === oldTx.id ? updatedTx.paid : mutantOld.paid,
+            paid: nextPaid,
             date: newMutantDate.toISOString(),
           };
 
@@ -791,8 +802,18 @@ export function useStore() {
         const todayEnd = new Date();
         todayEnd.setHours(23, 59, 59, 999);
         const isFutureTx = new Date(updatedTx.date) > todayEnd;
-        const normalizedPaid = isCreditCard ? updatedTx.paid : updatedTx.paid && !isFutureTx;
-        const detachedTx = { ...updatedTx, paid: normalizedPaid, groupId: undefined };
+        const oldAccount = currentAccounts.find((a) => a.id === oldTx.accountId);
+        const wasCreditCard =
+          oldTx.paymentMethod === 'credito' || oldAccount?.type === 'cartao_credito';
+        const normalizedPaid = isCreditCard
+          ? (wasCreditCard ? updatedTx.paid : false)
+          : updatedTx.paid && !isFutureTx;
+        const detachedTx = {
+          ...updatedTx,
+          paymentMethod: isCreditCard ? 'credito' : updatedTx.paymentMethod || 'debito',
+          paid: normalizedPaid,
+          groupId: undefined,
+        };
         applyBalance(detachedTx);
 
         finalTransactions = finalTransactions.map((t) =>
